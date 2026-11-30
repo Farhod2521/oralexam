@@ -56,7 +56,9 @@ def read_rows(path: str) -> list[dict]:
     for i, r in enumerate(rows, 2):
         group = get(r, "guruh", "группа", "group")
         name = get(r, "talabaningfish", "talabafish", "фио", "фиш", "full_name", "fullname")
-        if not group and not name: continue
+        # CSV/XLSX shablonidagi bo'sh namunaviy qatorlarni tashlab ketamiz.
+        if not group and not name:
+            continue
         if not group or not name:
             raise ValueError(f"{i}-qator: Guruh va F.I.Sh. majburiy")
         out.append({"group": group, "full_name": name, "username": get(r, "login", "username"), "password": get(r, "parol", "пароль", "password")})
