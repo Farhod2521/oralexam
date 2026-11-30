@@ -63,9 +63,21 @@ async def reset_group() -> dict:
         return {"groups": len(groups), "students": len(students), "sessions": len(sessions), "tickets": len(tickets)}
 
 
-async def import_word(path: str) -> dict:
-    with open(path, "rb") as f:
-        parsed = parse_docx(f.read())
+async def read_word(path: str):
+    """Word faylni o'chirishdan oldin tekshiradi va parse qiladi."""
+    try:
+        with open(path, "rb") as f:
+            return parse_docx(f.read())
+    except FileNotFoundError as e:
+        raise SystemExit(
+            f"Word fayl topilmadi: {path}\n"
+            "Avval faylni serverdagi loyiha papkasiga yuklang yoki docker compose cp bilan konteynerga nusxalang."
+        ) from e
+    except ValueError as e:
+        raise SystemExit(f"Word fayl noto'g'ri: {e}") from e
+
+
+async def import_parsed(parsed) -> dict:
     async with SessionLocal() as db:
         report = await import_tickets(db, parsed)
         await db.commit()
@@ -75,10 +87,13 @@ async def import_word(path: str) -> dict:
 async def main(args: argparse.Namespace) -> None:
     if not args.confirm_reset:
         raise SystemExit("XAVFSIZLIK: ma'lumotlarni o'chirish uchun --confirm-reset ni yozing")
+    # Muhim: avval Word'ni tekshiramiz. Fayl yo'q yoki buzilgan bo'lsa, bazaga tegilmaydi.
+    parsed = await read_word(args.docx)
+    print(f"Word tekshirildi: {len(parsed)} ta guruh/bilet bo'limi")
     print("BIAo'-26 ma'lumotlari tozalanmoqda...")
     removed = await reset_group()
     print("O'chirildi:", removed)
-    imported = await import_word(args.docx)
+    imported = await import_parsed(parsed)
     print("Word qayta import qilindi:", imported)
 
     # 17 student + teacher; eski sys.argv flaglari add_biao26'ga ta'sir qilmasin.
