@@ -263,7 +263,10 @@ export function SessionTable({
                 </td>
                 <td className="px-4 py-4">{live ? <StageBadge s={s} /> : <span className="text-ink-muted">—</span>}</td>
                 <td className="px-4 py-4">
-                  <StatusBadge status={s.status} className="px-3 py-1" />
+                  <div className="flex flex-col items-start gap-1.5">
+                    <StatusBadge status={s.status} className="px-3 py-1" />
+                    {s.retake_requested && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200">Qayta topshirish so'rovi</span>}
+                  </div>
                 </td>
                 <td className="px-4 py-4">
                   <ScorePill s={s} />

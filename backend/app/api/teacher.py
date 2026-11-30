@@ -47,6 +47,7 @@ from app.schemas import (
     UserBrief,
 )
 from app.services import session_export, storage
+from app.services import tickets as tickets_svc
 from app.services.audit import audit
 from app.services.sessions import (
     close_open_events,
@@ -375,6 +376,11 @@ async def start_session(
     _staff_session_check(s, user)
     if s.status not in (SessionStatus.scheduled, SessionStatus.waiting):
         raise conflict("Suhbat allaqachon boshlangan yoki tugagan")
+    # Biletli guruhda bilet tanlanmasdan suhbatni boshlash mumkin emas.
+    ticket_scope = await tickets_svc.ticket_scope(db)
+    if ticket_scope[1] or s.student.group_id in ticket_scope[0]:
+        if not s.ticket_id or not s.questions:
+            raise conflict("O'quvchi avval topshirgan bilet raqamini tanlashi kerak", "ticket_required")
     try:
         await start_recordings(db, s)
     except AppError:

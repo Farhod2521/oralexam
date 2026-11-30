@@ -7,9 +7,9 @@ import useSWR from "swr";
 import { AppShell } from "@/components/AppShell";
 import { I } from "@/components/icons";
 import { Avatar, GradeBadge } from "@/components/SessionTable";
-import { ErrorBox, PageLoader, StatusBadge } from "@/components/ui";
+import { ErrorBox, PageLoader, StatusBadge, useToast } from "@/components/ui";
 import { t } from "@/i18n/uz";
-import { errMsg, fetcher } from "@/lib/api";
+import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { studentNextStep } from "@/lib/steps";
 import { fmtDateTime, fmtTime, serverNow, syncTime } from "@/lib/time";
@@ -215,6 +215,7 @@ function NextSessionCard({ s, now }: { s: ExamSession; now: number }) {
 
 export default function StudentHome() {
   const { ready, user } = useRequireRole(["student"]);
+  const toast = useToast();
   const { data, error, isLoading, mutate } = useSWR<ExamSession[]>(ready ? "/me/sessions" : null, fetcher, { refreshInterval: 15000 });
   const now = useNow();
   const lastRefresh = useRef(0);
@@ -342,11 +343,25 @@ export default function StudentHome() {
                           {s.teacher.full_name} · {fmtDateTime(s.scheduled_at)}
                         </div>
                       </div>
-                      {s.grade_score !== null || s.decision === "rejected" ? (
-                        <GradeBadge s={s} student size="lg" />
-                      ) : (
-                        <StatusBadge status={s.status} />
-                      )}
+                      <div className="flex shrink-0 flex-col items-end gap-2">
+                        {s.grade_score !== null || s.decision === "rejected" ? <GradeBadge s={s} student size="lg" /> : <StatusBadge status={s.status} />}
+                        {s.retake_requested ? (
+                          <span className="text-xs font-semibold text-amber-700">{t.student.retakeWaiting}</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!confirm(t.student.retakeConfirm)) return;
+                              try {
+                                await api(`/sessions/${s.id}/retake-request`, { method: "POST", body: {} });
+                                toast(t.student.retakeSent);
+                                mutate();
+                              } catch (e) { toast(errMsg(e), "err"); }
+                            }}
+                            className="text-xs font-bold text-brand-700 hover:underline"
+                          >{t.student.retake}</button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>

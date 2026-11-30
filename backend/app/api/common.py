@@ -56,6 +56,8 @@ def session_out(
         ticket_required=bool(
             ticket_scope and (ticket_scope[1] or (s.student.group_id in ticket_scope[0]))
         ),
+        retake_requested_at=s.retake_requested_at,
+        retake_requested=bool(s.retake_requested_at),
     )
 
 

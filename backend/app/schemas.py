@@ -127,6 +127,12 @@ class SessionOut(BaseModel):
     ticket: TicketOut | None = None
     # o'quvchining guruhi (yoki zaxira) uchun biletlar bor — suhbatdan oldin bilet tanlash kerak
     ticket_required: bool = False
+    retake_requested_at: datetime | None = None
+    retake_requested: bool = False
+
+
+class RetakeRequestIn(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
 
 
 class ConsentIn(BaseModel):

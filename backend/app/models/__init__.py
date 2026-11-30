@@ -103,6 +103,8 @@ class ExamSession(Base):
         ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, index=True
     )
     ticket_chosen_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
+    retake_requested_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
+    retake_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)

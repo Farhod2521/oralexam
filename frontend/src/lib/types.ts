@@ -56,6 +56,8 @@ export interface ExamSession {
   decision: Decision | null;
   ticket: Ticket | null;
   ticket_required: boolean;
+  retake_requested_at: string | null;
+  retake_requested: boolean;
 }
 
 export interface Ticket {
