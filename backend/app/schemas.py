@@ -26,6 +26,19 @@ class ChangePasswordIn(BaseModel):
 class GroupOut(ORM):
     id: uuid.UUID
     name: str
+    teacherless_enabled: bool = False
+
+
+class TeacherGroupOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    teacherless_enabled: bool
+    student_count: int = 0
+    active_count: int = 0
+
+
+class TeacherlessUpdate(BaseModel):
+    enabled: bool
 
 
 class UserOut(ORM):
@@ -127,6 +140,7 @@ class SessionOut(BaseModel):
     ticket: TicketOut | None = None
     # o'quvchining guruhi (yoki zaxira) uchun biletlar bor — suhbatdan oldin bilet tanlash kerak
     ticket_required: bool = False
+    teacherless: bool = False
     retake_requested_at: datetime | None = None
     retake_requested: bool = False
 

@@ -25,6 +25,8 @@ class Group(Base):
     __tablename__ = "groups"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120), unique=True)
+    # True bo'lsa, guruh o'quvchilari o'qituvchisiz, avtomatik yozib olinadigan imtihon topshiradi.
+    teacherless_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 

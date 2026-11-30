@@ -83,6 +83,8 @@ export const uz = {
   nav: {
     mySessions: "Mening suhbatlarim",
     sessions: "Suhbatlar",
+    groups: "Guruhlar",
+
     dashboard: "Boshqaruv paneli",
     users: "Foydalanuvchilar",
     allSessions: "Seanslar",
@@ -271,6 +273,10 @@ export const uz = {
     yourTicket: "Sizning biletingiz",
     duplicate: "Siz bu suhbatga boshqa qurilmadan ulangansiz",
     teacherVideoOff: "O'qituvchi kamerasi o'chiq",
+    teacherlessTitle: "O'qituvchisiz javob berish",
+    teacherlessWaiting: "Javob berish vaqti keldi. Kamera va mikrofoningiz yozib olinadi.",
+    finishTeacherless: "Tugatish",
+    finishTeacherlessConfirm: "Javobingizni tugatasizmi? Yozuv saqlanadi.",
   },
   banner: {
     look: "Iltimos, ekranga qarang",
@@ -309,6 +315,12 @@ export const uz = {
   severity: { info: "Ma'lumot", warning: "Ogohlantirish", critical: "Jiddiy" } as Record<string, string>,
   teacher: {
     title: "Suhbatlar",
+    groupsTitle: "Guruhlar ro'yxati",
+    groupsSub: "Guruhlar uchun o'qituvchisiz javob berish rejimini boshqaring",
+    students: "talaba",
+    teacherlessTitle: "O'qituvchisiz javob berish",
+    teacherlessOn: "Yoqilgan: vaqt kelganda yozuv avtomatik boshlanadi",
+    teacherlessOff: "O'chirilgan: suhbatni o'qituvchi boshqaradi",
     subtitle: "O'quvchilarning og'zaki baholash suhbatlari",
     today: "Bugun",
     upcoming: "Kelgusi",

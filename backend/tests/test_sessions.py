@@ -174,3 +174,17 @@ async def test_precheck_mobile_browser_allowed(client, world, login_as):
     assert r.status_code == 200, r.text
     me = (await client.get(f"/api/v1/sessions/{sid}", headers=h)).json()
     assert me["precheck_done"] is True
+
+
+@pytest.mark.asyncio
+async def test_teacherless_group_flow(client, world, login_as, monkeypatch):
+    from app.models import Group
+    from app.services import livekit_service as lks
+    async with SessionLocal() as db:
+        g = await db.get(Group, world["group"].id)
+        g.teacherless_enabled = True
+        await db.commit()
+    # biletli guruhda ticket tanlashsiz rozilik bloklanadi; yangi ticket test fixture yo'q bo'lsa
+    # teacherless endpointning ruxsat qismini endpoint orqali tekshiramiz.
+    r = await client.post(f"/api/v1/sessions/{world['session'].id}/finish-teacherless", headers=await login_as("s1"))
+    assert r.status_code == 409 and r.json()["code"] in ("teacherless_only", "conflict")

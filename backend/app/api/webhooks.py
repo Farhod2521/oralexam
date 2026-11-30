@@ -23,7 +23,7 @@ from app.services import livekit_service as lks
 from app.services import presence
 from app.services.audit import audit
 from app.services.queue import enqueue
-from app.services.sessions import recompute_score, refresh_review_ready
+from app.services.sessions import recompute_score, refresh_review_ready, start_recordings
 from app.utils import ms_between, utcnow
 
 router = APIRouter(tags=["webhooks"])
@@ -64,6 +64,8 @@ async def handle_event(db: AsyncSession, event) -> None:
         await _participant(db, event, joined=kind == "participant_joined")
     elif kind in ("egress_started", "egress_updated", "egress_ended"):
         await _egress(db, event.egress_info)
+    elif kind == "track_published":
+        await _maybe_start_teacherless(db, event)
     elif kind == "track_unpublished":
         await _track_unpublished(db, event)
 
@@ -79,6 +81,8 @@ async def _participant(db: AsyncSession, event, joined: bool) -> None:
         s.student_last_seen = now
         if joined and s.status == SessionStatus.scheduled:
             s.status = SessionStatus.waiting
+        if joined:
+            await _maybe_start_teacherless(db, s)
         if s.status == SessionStatus.in_progress:
             if not joined:
                 db.add(ProctorEvent(
@@ -105,6 +109,35 @@ async def _participant(db: AsyncSession, event, joined: bool) -> None:
             await presence.clear_device(s.id, s.student_id)
     elif ident == lks.teacher_identity(s.teacher_id):
         s.teacher_connected = joined
+
+
+async def _maybe_start_teacherless(db: AsyncSession, event_or_session) -> None:
+    """Student kamera track'i paydo bo'lgach teacherless sessiyani avtomatik boshlaydi."""
+    if isinstance(event_or_session, ExamSession):
+        s = event_or_session
+    else:
+        s = await _session_by_room(db, getattr(getattr(event_or_session, "room", None), "name", ""))
+    if not s or s.status not in (SessionStatus.scheduled, SessionStatus.waiting):
+        return
+    if not s.student.group or not s.student.group.teacherless_enabled or not s.ticket_id or not s.questions:
+        return
+    video, audio = await lks.find_student_tracks(s.room_name, s.student_id)
+    if not video:
+        return
+    existing = (await db.execute(select(Recording).where(Recording.session_id == s.id))).scalars().all()
+    if existing:
+        return
+    try:
+        await start_recordings(db, s)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Teacherless recording start failed for %s: %s", s.id, e)
+        return
+    now = utcnow()
+    s.status = SessionStatus.in_progress
+    s.started_at = now
+    s.recording_started_at = now
+    await audit(db, "teacherless_session_started", actor_id=s.student_id, entity_type="session", entity_id=s.id)
+    await db.flush()
 
 
 async def _track_unpublished(db: AsyncSession, event) -> None:

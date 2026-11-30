@@ -15,9 +15,9 @@ from app.models import ExamSession, Recording, RecordingKind, RecordingStatus, S
 from app.services import storage
 from app.services.audit import audit
 from app.services.queue import redis_settings
-from app.services.sessions import start_recordings
+from app.services.sessions import close_open_events, recompute_score, refresh_review_ready, start_recordings, stop_recordings
 from app.services.settings_service import get_setting
-from app.utils import utcnow
+from app.utils import as_utc, utcnow
 
 log = logging.getLogger("oralexam.worker")
 
@@ -88,8 +88,45 @@ async def retention_cleanup(ctx) -> str:
         return f"deleted {removed} objects"
 
 
+async def teacherless_auto_finish(ctx) -> str:
+    """O'qituvchisiz sessiyalar belgilangan davomiylikdan o'tsa, yozuvni yopadi."""
+    async with SessionLocal() as db:
+        now = utcnow()
+        sessions = (
+            await db.execute(
+                select(ExamSession).where(
+                    ExamSession.status == SessionStatus.in_progress,
+                    ExamSession.started_at.is_not(None),
+                )
+            )
+        ).scalars().all()
+        finished = 0
+        for s in sessions:
+            if not s.student.group or not s.student.group.teacherless_enabled:
+                continue
+            if as_utc(s.started_at) + timedelta(minutes=s.duration_min) > now:
+                continue
+            try:
+                await stop_recordings(db, s)
+                s.status = SessionStatus.finished
+                s.ended_at = now
+                await close_open_events(db, s)
+                await recompute_score(db, s)
+                await refresh_review_ready(db, s)
+                await audit(db, "teacherless_session_auto_ended", entity_type="session", entity_id=s.id,
+                            data={"duration_min": s.duration_min})
+                finished += 1
+            except Exception:  # noqa: BLE001
+                log.exception("Teacherless sessiyani avtomatik tugatib bo'lmadi: %s", s.id)
+        await db.commit()
+        return f"auto-finished {finished} teacherless sessions"
+
+
 class WorkerSettings:
-    functions = [retry_egress, retention_cleanup]
-    cron_jobs = [cron(retention_cleanup, hour={3}, minute={0})]
+    functions = [retry_egress, retention_cleanup, teacherless_auto_finish]
+    cron_jobs = [
+        cron(retention_cleanup, hour={3}, minute={0}),
+        cron(teacherless_auto_finish, minute=set(range(0, 60))),
+    ]
     redis_settings = redis_settings()
     max_tries = 3

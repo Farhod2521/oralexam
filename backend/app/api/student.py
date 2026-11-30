@@ -34,6 +34,10 @@ from app.services.sessions import (
     get_checks,
     load_session,
     recompute_score,
+    start_recordings,
+    stop_recordings,
+    close_open_events,
+    refresh_review_ready,
 )
 from app.services.settings_service import get_setting
 from app.utils import as_utc, deep_merge, ms_between, utcnow
@@ -228,6 +232,28 @@ async def precheck_token(session_id: uuid.UUID, user: User = Depends(require_stu
     identity = f"precheck-{user.id}"
     tok = lks.make_token(identity, user.full_name, room, publish_sources=["camera", "microphone"], ttl_min=5)
     return LiveKitTokenOut(token=tok, ws_url=settings.livekit_public_url, room=room, identity=identity)
+
+
+@router.post("/sessions/{session_id}/finish-teacherless", response_model=SessionOut)
+async def finish_teacherless(
+    session_id: uuid.UUID, request: Request,
+    user: User = Depends(require_student), db: AsyncSession = Depends(get_db),
+):
+    s = await load_session(db, session_id, user)
+    if not s.student.group or not s.student.group.teacherless_enabled:
+        raise conflict("Bu suhbat o'qituvchisiz rejimda emas", "teacherless_only")
+    if s.status != SessionStatus.in_progress:
+        raise conflict("Suhbat jarayonda emas")
+    await stop_recordings(db, s)
+    s.status = SessionStatus.finished
+    s.ended_at = utcnow()
+    await close_open_events(db, s)
+    await recompute_score(db, s)
+    await refresh_review_ready(db, s)
+    await audit(db, "teacherless_session_ended", actor_id=user.id, entity_type="session", entity_id=s.id, ip=client_ip(request))
+    await db.commit()
+    await db.refresh(s)
+    return session_out(s, user, await tickets_svc.ticket_scope(db))
 
 
 @router.post("/sessions/{session_id}/token", response_model=LiveKitTokenOut)

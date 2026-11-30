@@ -2,6 +2,14 @@ export type Role = "admin" | "teacher" | "student";
 export type SessionStatus = "scheduled" | "waiting" | "in_progress" | "finished" | "graded" | "cancelled";
 export type Decision = "accepted" | "suspicious" | "rejected";
 
+export interface TeacherGroup {
+  id: string;
+  name: string;
+  teacherless_enabled: boolean;
+  student_count: number;
+  active_count: number;
+}
+
 export interface Group {
   id: string;
   name: string;
@@ -58,6 +66,7 @@ export interface ExamSession {
   ticket_required: boolean;
   retake_requested_at: string | null;
   retake_requested: boolean;
+  teacherless: boolean;
 }
 
 export interface Ticket {

@@ -135,6 +135,7 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
   const hasQ = ticketQs.length > 0;
   const ticketLabel = session.ticket ? (session.ticket.reserve ? t.ticket.reserveN(session.ticket.number) : t.ticket.ticketN(session.ticket.number)) : "";
   const [now, setNow] = useState(serverNow());
+  const [finishing, setFinishing] = useState(false);
   const lastAlertRef = useRef<string>("");
 
   const phase: "waiting" | "exam" | "ended" =
@@ -372,8 +373,21 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
   }, [alertType, cfg.thresholds.sound_alert]);
 
   const level = snap?.level ?? "ok";
+  const finishTeacherless = async () => {
+    if (finishing || !confirm(t.room.finishTeacherlessConfirm)) return;
+    setFinishing(true);
+    try { await api(`/sessions/${session.id}/finish-teacherless`, { method: "POST" }); await room.disconnect(); pollState(); }
+    catch (e) { alert(errMsg(e)); setFinishing(false); }
+  };
   const elapsed = state.recording_started_at ? fmtOffset(now - new Date(state.recording_started_at).getTime()) : "00:00";
+  const teacherlessRemaining = session.teacherless && state.recording_started_at
+    ? Math.max(0, session.duration_min * 60000 - (now - new Date(state.recording_started_at).getTime())) : null;
   const teacherTrack = teacherTracks[0];
+
+  useEffect(() => {
+    if (!session.teacherless || phase !== "exam" || teacherlessRemaining === null || teacherlessRemaining > 0 || finishing) return;
+    void finishTeacherless();
+  }, [session.teacherless, phase, teacherlessRemaining, finishing]);
 
   if (phase === "ended") {
     return (
@@ -409,6 +423,13 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
       )}
 
       {phase === "exam" && <RecordingPill elapsed={elapsed} />}
+      {phase === "exam" && session.teacherless && (
+        <div className="fixed right-3 top-3 z-40 flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 shadow-lg ring-1 ring-brand-200 backdrop-blur sm:right-5 sm:top-5">
+          <span className="hidden text-xs font-bold text-brand-700 sm:inline">{t.room.teacherlessTitle}</span>
+          <span className="font-mono text-sm font-bold text-ink">{teacherlessRemaining === null ? "--:--" : fmtOffset(teacherlessRemaining)}</span>
+          <Button size="sm" variant="danger" loading={finishing} onClick={finishTeacherless}>{t.room.finishTeacherless}</Button>
+        </div>
+      )}
       {phase === "exam" && level !== "ok" && (
         <div className={clsx("fixed right-4 top-4 z-30 flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold shadow-lg ring-2", hasQ && "lg:right-[420px]", level === "critical" ? "bg-red-600 text-white ring-red-300" : "bg-amber-900/90 text-white ring-amber-400")}>
           <span className="text-amber-300">{Icon.warn()}</span> {t.room.warning}

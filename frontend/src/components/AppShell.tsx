@@ -14,7 +14,10 @@ type NavIcon = keyof typeof I;
 
 const NAV: Record<Role, { href: string; label: string; icon: NavIcon }[]> = {
   student: [{ href: "/student", label: t.nav.mySessions, icon: "chat" }],
-  teacher: [{ href: "/teacher", label: t.nav.sessions, icon: "chat" }],
+  teacher: [
+    { href: "/teacher", label: t.nav.sessions, icon: "chat" },
+    { href: "/teacher/groups", label: t.nav.groups, icon: "users" },
+  ],
   admin: [
     { href: "/admin", label: t.nav.dashboard, icon: "grid" },
     { href: "/admin/users", label: t.nav.users, icon: "users" },

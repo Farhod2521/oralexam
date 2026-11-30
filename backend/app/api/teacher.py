@@ -46,6 +46,8 @@ from app.schemas import (
     SessionUpdate,
     TeacherWarningIn,
     UserBrief,
+    TeacherGroupOut,
+    TeacherlessUpdate,
 )
 from app.services import session_export, storage
 from app.services import tickets as tickets_svc
@@ -211,6 +213,44 @@ async def teacher_sessions_export(
         data, media_type=media,
         headers={"Content-Disposition": f'attachment; filename="suhbatlar_{stamp}.{fmt}"'},
     )
+
+
+@router.get("/teacher/groups", response_model=list[TeacherGroupOut])
+async def teacher_groups(user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
+    """O'qituvchi boshqaradigan guruhlar va teacherless holati."""
+    stmt = select(Group).order_by(Group.name)
+    groups = (await db.execute(stmt)).scalars().all()
+    out = []
+    for g in groups:
+        students = (await db.execute(select(User).where(User.group_id == g.id, User.role == Role.student))).scalars().all()
+        active = sum(1 for x in students if x.is_active)
+        out.append(TeacherGroupOut(id=g.id, name=g.name, teacherless_enabled=g.teacherless_enabled,
+                                   student_count=len(students), active_count=active))
+    return out
+
+
+@router.patch("/teacher/groups/{group_id}/teacherless", response_model=TeacherGroupOut)
+async def set_teacherless(
+    group_id: uuid.UUID, body: TeacherlessUpdate,
+    user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db),
+):
+    g = await db.get(Group, group_id)
+    if not g:
+        raise not_found("Guruh")
+    g.teacherless_enabled = body.enabled
+    await audit(db, "group_teacherless_updated", actor_id=user.id, entity_type="group", entity_id=g.id,
+                data={"enabled": body.enabled})
+    await db.commit()
+    students = (await db.execute(select(User).where(User.group_id == g.id, User.role == Role.student))).scalars().all()
+    return TeacherGroupOut(id=g.id, name=g.name, teacherless_enabled=g.teacherless_enabled,
+                           student_count=len(students), active_count=sum(1 for x in students if x.is_active))
+
+
+@router.get("/teacher/groups/{group_id}/students", response_model=list[UserBrief])
+async def teacher_group_students(group_id: uuid.UUID, user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
+    if not await db.get(Group, group_id):
+        raise not_found("Guruh")
+    return (await db.execute(select(User).where(User.group_id == group_id, User.role == Role.student).order_by(User.full_name))).scalars().all()
 
 
 @router.get("/teacher/students", response_model=list[UserBrief])

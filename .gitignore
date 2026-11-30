@@ -23,3 +23,6 @@ Thumbs.db
 
 # Official exam questions file
 !magistrlar uchun oraliq nazorat savollari.docx
+
+# Local knowledge graph output
+graphify-out/
