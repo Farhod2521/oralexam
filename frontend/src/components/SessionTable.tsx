@@ -232,7 +232,7 @@ export function SessionTable({
             <th className={th}>{t.teacher.status}</th>
             <th className={th}>{t.review.suspicion}</th>
             <th className={th}>{t.teacher.grade}</th>
-            <th className={clsx(th, "text-right")}>{t.app.actions}</th>
+            <th className={clsx(th, "sticky right-0 z-10 min-w-[390px] bg-slate-50/95 text-right shadow-[-8px_0_18px_-16px_rgba(15,27,61,0.45)]")}>{t.app.actions}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -302,7 +302,7 @@ export function SessionTable({
                 <td className="px-4 py-4">
                   <GradeBadge s={s} />
                 </td>
-                <td className="py-4 pl-4 pr-6">
+                <td className="sticky right-0 z-[5] min-w-[390px] bg-white/95 py-4 pl-4 pr-6 shadow-[-8px_0_18px_-16px_rgba(15,27,61,0.45)]">
                   <div className="flex items-center justify-end gap-2">
                     {live && (
                       <Link
