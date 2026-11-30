@@ -40,6 +40,7 @@ from app.schemas import (
     QuestionIn,
     QuestionOut,
     RecordingOut,
+    RetakeCreateIn,
     SessionCreate,
     SessionOut,
     SessionUpdate,
@@ -367,6 +368,32 @@ async def replace_questions(
 
 
 # ---------- Suhbatni boshqarish ----------
+@router.post("/sessions/{session_id}/retake", response_model=SessionOut)
+async def create_retake(
+    session_id: uuid.UUID, body: RetakeCreateIn, request: Request,
+    user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db),
+):
+    """O'qituvchi tugagan suhbat uchun yangi qayta topshirish seansini belgilaydi."""
+    old = await load_session(db, session_id, user)
+    _staff_session_check(old, user)
+    if old.status not in (SessionStatus.finished, SessionStatus.graded):
+        raise conflict("Qayta topshirish faqat tugagan suhbat uchun mumkin", "retake_unavailable")
+    new_id = uuid.uuid4()
+    new_session = ExamSession(
+        id=new_id, teacher_id=old.teacher_id, student_id=old.student_id,
+        subject=old.subject, scheduled_at=body.scheduled_at,
+        duration_min=body.duration_min, room_name=f"exam-{new_id}",
+        show_questions_to_student=True, created_by=user.id,
+    )
+    db.add(new_session)
+    old.retake_requested_at = utcnow()
+    await audit(db, "retake_scheduled", actor_id=user.id, entity_type="session", entity_id=old.id,
+                data={"new_session_id": str(new_id), "scheduled_at": body.scheduled_at.isoformat()}, ip=client_ip(request))
+    await db.commit()
+    await db.refresh(new_session)
+    return session_out(new_session, user)
+
+
 @router.post("/sessions/{session_id}/start", response_model=SessionOut)
 async def start_session(
     session_id: uuid.UUID, request: Request,

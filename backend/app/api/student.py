@@ -23,7 +23,6 @@ from app.schemas import (
     TokenRequest,
     TicketChooseIn,
     TicketOut,
-    RetakeRequestIn,
 )
 from app.services import livekit_service as lks
 from app.services import presence, storage
@@ -69,25 +68,6 @@ async def my_sessions(user: User = Depends(require_student), db: AsyncSession = 
     ).scalars().all()
     scope = await tickets_svc.ticket_scope(db)
     return [session_out(s, user, scope) for s in rows]
-
-
-@router.post("/sessions/{session_id}/retake-request", response_model=SessionOut)
-async def request_retake(
-    session_id: uuid.UUID, body: RetakeRequestIn, request: Request,
-    user: User = Depends(require_student), db: AsyncSession = Depends(get_db),
-):
-    s = await load_session(db, session_id, user)
-    if s.status not in (SessionStatus.finished, SessionStatus.graded):
-        raise conflict("Qayta topshirish faqat yakunlangan suhbat uchun mumkin", "retake_unavailable")
-    if s.retake_requested_at:
-        raise conflict("Qayta topshirish so'rovi allaqachon yuborilgan", "retake_already_requested")
-    s.retake_requested_at = utcnow()
-    s.retake_note = (body.note or "").strip() or None
-    await audit(db, "retake_requested", actor_id=user.id, entity_type="session", entity_id=s.id,
-                data={"note": s.retake_note}, ip=client_ip(request))
-    await db.commit()
-    await db.refresh(s)
-    return session_out(s, user, await tickets_svc.ticket_scope(db))
 
 
 @router.get("/sessions/{session_id}", response_model=SessionOut)

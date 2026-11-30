@@ -166,6 +166,23 @@ export function SessionTable({
     }
   };
 
+  const scheduleRetake = async (s: ExamSession) => {
+    const raw = window.prompt(t.teacher.retakeDatePrompt);
+    if (!raw) return;
+    const at = new Date(raw);
+    if (Number.isNaN(at.getTime())) {
+      toast("Sana va vaqt noto'g'ri", "err");
+      return;
+    }
+    try {
+      await api(`/sessions/${s.id}/retake`, { method: "POST", body: { scheduled_at: at.toISOString(), duration_min: s.duration_min } });
+      toast(t.teacher.retakeScheduled);
+      onChanged?.();
+    } catch (e) {
+      toast(errMsg(e), "err");
+    }
+  };
+
   const copyLink = async (s: ExamSession) => {
     const path = DONE.includes(s.status) ? "review" : "live";
     const url = `${location.origin}/teacher/sessions/${s.id}/${path}`;
@@ -329,6 +346,11 @@ export function SessionTable({
                             {editable && (
                               <MenuItem danger icon={<I.ban className="h-[18px] w-[18px]" />} onClick={() => { close(); cancel(s); }}>
                                 {t.teacher.cancelSession}
+                              </MenuItem>
+                            )}
+                            {done && (
+                              <MenuItem icon={<I.calendar className="h-[18px] w-[18px]" />} onClick={() => { close(); scheduleRetake(s); }}>
+                                {t.teacher.retakeSchedule}
                               </MenuItem>
                             )}
                           </>

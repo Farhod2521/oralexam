@@ -131,8 +131,9 @@ class SessionOut(BaseModel):
     retake_requested: bool = False
 
 
-class RetakeRequestIn(BaseModel):
-    note: str | None = Field(default=None, max_length=500)
+class RetakeCreateIn(BaseModel):
+    scheduled_at: datetime
+    duration_min: int = Field(default=20, ge=5, le=240)
 
 
 class ConsentIn(BaseModel):
