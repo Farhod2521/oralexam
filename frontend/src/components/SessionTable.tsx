@@ -9,7 +9,7 @@ import { fmtDateTime } from "@/lib/time";
 import type { ExamSession } from "@/lib/types";
 import { Dropdown, MenuItem } from "./Dropdown";
 import { I } from "./icons";
-import { Badge, Empty, StatusBadge, confirmAsk, useToast } from "./ui";
+import { Badge, Button, Empty, ErrorBox, Input, Modal, StatusBadge, confirmAsk, useToast } from "./ui";
 
 const LIVE = ["scheduled", "waiting", "in_progress"];
 const DONE = ["finished", "graded"];
@@ -134,6 +134,10 @@ export function SessionTable({
 }) {
   const toast = useToast();
   const [sort, setSort] = useState<SortDir>(null);
+  const [retakeSession, setRetakeSession] = useState<ExamSession | null>(null);
+  const [retakeAt, setRetakeAt] = useState("");
+  const [retakeBusy, setRetakeBusy] = useState(false);
+  const [retakeError, setRetakeError] = useState("");
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -166,21 +170,28 @@ export function SessionTable({
     }
   };
 
-  const scheduleRetake = async (s: ExamSession) => {
-    const raw = window.prompt(t.teacher.retakeDatePrompt);
-    if (!raw) return;
-    const at = new Date(raw);
-    if (Number.isNaN(at.getTime())) {
-      toast("Sana va vaqt noto'g'ri", "err");
-      return;
-    }
+  const openRetake = (s: ExamSession) => {
+    const d = new Date(Date.now() + 60 * 60_000);
+    const p = (n: number) => String(n).padStart(2, "0");
+    setRetakeSession(s);
+    setRetakeAt(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`);
+    setRetakeError("");
+  };
+
+  const scheduleRetake = async () => {
+    if (!retakeSession || !retakeAt) return;
+    const at = new Date(retakeAt);
+    if (Number.isNaN(at.getTime())) return setRetakeError("Sana vaqt noto'g'ri");
+    setRetakeBusy(true);
+    setRetakeError("");
     try {
-      await api(`/sessions/${s.id}/retake`, { method: "POST", body: { scheduled_at: at.toISOString(), duration_min: s.duration_min } });
+      await api(`/sessions/${retakeSession.id}/retake`, { method: "POST", body: { scheduled_at: at.toISOString(), duration_min: retakeSession.duration_min } });
       toast(t.teacher.retakeScheduled);
+      setRetakeSession(null);
       onChanged?.();
     } catch (e) {
-      toast(errMsg(e), "err");
-    }
+      setRetakeError(errMsg(e));
+    } finally { setRetakeBusy(false); }
   };
 
   const copyLink = async (s: ExamSession) => {
@@ -324,6 +335,11 @@ export function SessionTable({
                       </Link>
                     )}
                     {trash}
+                    {done && (
+                      <Button size="sm" variant="secondary" onClick={() => openRetake(s)} className="border-brand-200 text-brand-700">
+                        <I.calendar className="h-[17px] w-[17px]" /> {t.teacher.retakeSchedule}
+                      </Button>
+                    )}
                     {hasMenu ? (
                       <Dropdown
                         align="right"
@@ -348,11 +364,7 @@ export function SessionTable({
                                 {t.teacher.cancelSession}
                               </MenuItem>
                             )}
-                            {done && (
-                              <MenuItem icon={<I.calendar className="h-[18px] w-[18px]" />} onClick={() => { close(); scheduleRetake(s); }}>
-                                {t.teacher.retakeSchedule}
-                              </MenuItem>
-                            )}
+
                           </>
                         )}
                       </Dropdown>
@@ -366,6 +378,18 @@ export function SessionTable({
           })}
         </tbody>
       </table>
+      <Modal
+        open={!!retakeSession}
+        onClose={() => !retakeBusy && setRetakeSession(null)}
+        title={t.teacher.retakeSchedule}
+        footer={<><Button variant="secondary" disabled={retakeBusy} onClick={() => setRetakeSession(null)}>{t.app.cancel}</Button><Button loading={retakeBusy} onClick={scheduleRetake}>{t.app.confirm}</Button></>}
+      >
+        {retakeSession && <div className="space-y-4">
+          <p className="text-sm text-ink-soft"><b>{retakeSession.student.full_name}</b><br />{retakeSession.subject}</p>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium text-ink-soft">Yangi sana va vaqt</span><Input type="datetime-local" value={retakeAt} onChange={(e) => setRetakeAt(e.target.value)} /></label>
+          <ErrorBox>{retakeError}</ErrorBox>
+        </div>}
+      </Modal>
     </div>
   );
 }
