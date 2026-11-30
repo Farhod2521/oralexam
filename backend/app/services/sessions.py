@@ -68,7 +68,15 @@ def student_stage(s: ExamSession) -> str:
 def can_enter(s: ExamSession) -> bool:
     if s.status not in ACTIVE_STATUSES:
         return False
-    return utcnow() >= as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
+    now = utcnow()
+    if s.student.group and s.student.group.teacherless_enabled:
+        start = as_utc(s.student.group.teacherless_start_at)
+        end = as_utc(s.student.group.teacherless_end_at)
+        # Teacherless rejim faqat aniq vaqt oynasi bilan ochiladi.
+        if not start or not end:
+            return False
+        return start <= now < end
+    return now >= as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
 
 
 async def recompute_score(db: AsyncSession, s: ExamSession) -> float:

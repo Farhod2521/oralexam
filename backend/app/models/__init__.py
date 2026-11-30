@@ -27,6 +27,8 @@ class Group(Base):
     name: Mapped[str] = mapped_column(String(120), unique=True)
     # True bo'lsa, guruh o'quvchilari o'qituvchisiz, avtomatik yozib olinadigan imtihon topshiradi.
     teacherless_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    teacherless_start_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
+    teacherless_end_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 

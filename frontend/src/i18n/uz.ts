@@ -1,7 +1,7 @@
 // Interfeysning barcha matnlari (o'zbek, lotin).
 export const uz = {
   app: {
-    name: "OralExam",
+    name: "OnlineExam",
     tagline: "Online Oral Assessment",
     loading: "Yuklanmoqda...",
     save: "Saqlash",
@@ -321,6 +321,12 @@ export const uz = {
     teacherlessTitle: "O'qituvchisiz javob berish",
     teacherlessOn: "Yoqilgan: vaqt kelganda yozuv avtomatik boshlanadi",
     teacherlessOff: "O'chirilgan: suhbatni o'qituvchi boshqaradi",
+    submitted: "Topshirgan",
+    timeWindow: "Vaqt oynasi",
+    startTime: "Boshlanish vaqti",
+    endTime: "Tugash vaqti",
+    saveWindow: "Vaqtni saqlash",
+    windowRequired: "Rejimni yoqish uchun boshlanish va tugash vaqtini kiriting",
     subtitle: "O'quvchilarning og'zaki baholash suhbatlari",
     today: "Bugun",
     upcoming: "Kelgusi",

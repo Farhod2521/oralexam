@@ -33,12 +33,17 @@ class TeacherGroupOut(BaseModel):
     id: uuid.UUID
     name: str
     teacherless_enabled: bool
+    teacherless_start_at: datetime | None = None
+    teacherless_end_at: datetime | None = None
     student_count: int = 0
     active_count: int = 0
+    submitted_count: int = 0
 
 
 class TeacherlessUpdate(BaseModel):
     enabled: bool
+    start_at: datetime | None = None
+    end_at: datetime | None = None
 
 
 class UserOut(ORM):

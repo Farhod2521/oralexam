@@ -12,8 +12,9 @@ depends_on = None
 
 
 def upgrade():
+    # Default saqlanadi: PostgreSQL va SQLite ikkalasida ham portable.
+    # Modeldagi default ham yangi guruhlarni False holatda yaratadi.
     op.add_column("groups", sa.Column("teacherless_enabled", sa.Boolean(), nullable=False, server_default=sa.false()))
-    op.alter_column("groups", "teacherless_enabled", server_default=None)
 
 
 def downgrade():

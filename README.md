@@ -1,4 +1,4 @@
-# OralExam — jonli og'zaki imtihon tizimi
+# OnlineExam — jonli og'zaki imtihon tizimi
 
 O'qituvchi va o'quvchi brauzer orqali video-suhbatga kirishadi. Butun suhbat yozib olinadi:
 ikkala tomon bitta composite videoda, o'quvchi kamerasi esa alohida faylda. Suhbat davomida

@@ -63,7 +63,7 @@ def to_pdf(rows: list[dict], login_url: str = "") -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=36, rightMargin=36, topMargin=36, bottomMargin=36)
     styles = getSampleStyleSheet()
-    story = [Paragraph("OralExam — login va parollar", styles["Title"])]
+    story = [Paragraph("OnlineExam — login va parollar", styles["Title"])]
     if login_url:
         story.append(Paragraph(f"Kirish manzili: {login_url}", styles["Normal"]))
     story.append(Paragraph("Tizimga login va parol bilan kiriladi.", styles["Normal"]))

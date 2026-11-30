@@ -8,6 +8,9 @@ export interface TeacherGroup {
   teacherless_enabled: boolean;
   student_count: number;
   active_count: number;
+  submitted_count: number;
+  teacherless_start_at: string | null;
+  teacherless_end_at: string | null;
 }
 
 export interface Group {

@@ -188,3 +188,22 @@ async def test_teacherless_group_flow(client, world, login_as, monkeypatch):
     # teacherless endpointning ruxsat qismini endpoint orqali tekshiramiz.
     r = await client.post(f"/api/v1/sessions/{world['session'].id}/finish-teacherless", headers=await login_as("s1"))
     assert r.status_code == 409 and r.json()["code"] in ("teacherless_only", "conflict")
+
+
+@pytest.mark.asyncio
+async def test_teacherless_group_window_and_count(client, world, login_as):
+    from datetime import datetime, timezone
+    h = await login_as("t1")
+    start = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc).isoformat()
+    end = datetime(2026, 12, 2, 0, 0, tzinfo=timezone.utc).isoformat()
+    r = await client.patch(f"/api/v1/teacher/groups/{world['group'].id}/teacherless", headers=h,
+                           json={"enabled": True, "start_at": start, "end_at": end})
+    assert r.status_code == 200, r.text
+    assert r.json()["teacherless_enabled"] is True
+    assert r.json()["teacherless_start_at"] and r.json()["teacherless_end_at"]
+    rows = (await client.get("/api/v1/teacher/groups", headers=h)).json()
+    g = next(x for x in rows if x["id"] == str(world["group"].id))
+    assert g["student_count"] == 2 and g["submitted_count"] == 0
+    r = await client.patch(f"/api/v1/teacher/groups/{world['group'].id}/teacherless", headers=h,
+                           json={"enabled": True, "start_at": end, "end_at": start})
+    assert r.status_code == 400

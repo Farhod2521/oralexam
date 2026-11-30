@@ -224,8 +224,13 @@ async def teacher_groups(user: User = Depends(require_teacher), db: AsyncSession
     for g in groups:
         students = (await db.execute(select(User).where(User.group_id == g.id, User.role == Role.student))).scalars().all()
         active = sum(1 for x in students if x.is_active)
+        submitted = len((await db.execute(select(ExamSession.student_id).where(
+            ExamSession.student_id.in_([x.id for x in students]),
+            ExamSession.status.in_([SessionStatus.finished, SessionStatus.graded]),
+        ).distinct())).scalars().all()) if students else 0
         out.append(TeacherGroupOut(id=g.id, name=g.name, teacherless_enabled=g.teacherless_enabled,
-                                   student_count=len(students), active_count=active))
+                                   teacherless_start_at=g.teacherless_start_at, teacherless_end_at=g.teacherless_end_at,
+                                   student_count=len(students), active_count=active, submitted_count=submitted))
     return out
 
 
@@ -237,13 +242,26 @@ async def set_teacherless(
     g = await db.get(Group, group_id)
     if not g:
         raise not_found("Guruh")
+    if body.enabled and (not body.start_at or not body.end_at):
+        raise bad_request("O'qituvchisiz rejim uchun boshlanish va tugash vaqtini kiriting")
+    if body.enabled and body.start_at and body.end_at and body.end_at <= body.start_at:
+        raise bad_request("Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak")
     g.teacherless_enabled = body.enabled
+    g.teacherless_start_at = body.start_at if body.enabled else None
+    g.teacherless_end_at = body.end_at if body.enabled else None
     await audit(db, "group_teacherless_updated", actor_id=user.id, entity_type="group", entity_id=g.id,
-                data={"enabled": body.enabled})
+                data={"enabled": body.enabled, "start_at": g.teacherless_start_at.isoformat() if g.teacherless_start_at else None,
+                      "end_at": g.teacherless_end_at.isoformat() if g.teacherless_end_at else None})
     await db.commit()
     students = (await db.execute(select(User).where(User.group_id == g.id, User.role == Role.student))).scalars().all()
+    submitted = len((await db.execute(select(ExamSession.student_id).where(
+        ExamSession.student_id.in_([x.id for x in students]),
+        ExamSession.status.in_([SessionStatus.finished, SessionStatus.graded]),
+    ).distinct())).scalars().all()) if students else 0
     return TeacherGroupOut(id=g.id, name=g.name, teacherless_enabled=g.teacherless_enabled,
-                           student_count=len(students), active_count=sum(1 for x in students if x.is_active))
+                           teacherless_start_at=g.teacherless_start_at, teacherless_end_at=g.teacherless_end_at,
+                           student_count=len(students), active_count=sum(1 for x in students if x.is_active),
+                           submitted_count=submitted)
 
 
 @router.get("/teacher/groups/{group_id}/students", response_model=list[UserBrief])

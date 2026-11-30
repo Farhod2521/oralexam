@@ -4,7 +4,7 @@ import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "OralExam — og'zaki imtihon",
+  title: "OnlineExam — og'zaki imtihon",
   description: "Jonli og'zaki imtihon: video-suhbat, yozib olish va qarash nazorati",
 };
 
