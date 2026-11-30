@@ -1,0 +1,202 @@
+name: oralexam
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-oralexam}:${POSTGRES_PASSWORD:-oralexam}@postgres:5432/${POSTGRES_DB:-oralexam}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  LIVEKIT_URL: http://livekit:7880
+  LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
+  LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+  LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+  S3_ENDPOINT: minio:9000
+  S3_SECURE: "false"
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-localhost:9000}
+  S3_PUBLIC_SECURE: ${S3_PUBLIC_SECURE:-false}
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:-oralexam}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+  S3_BUCKET: ${S3_BUCKET:-oralexam}
+  EGRESS_S3_ENDPOINT: http://minio:9000
+  SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+  SEED_ADMIN_PHONE: ${SEED_ADMIN_PHONE:-+998900000000}
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin123}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+  JOIN_EARLY_MINUTES: ${JOIN_EARLY_MINUTES:-10}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-oralexam}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oralexam}
+      POSTGRES_DB: ${POSTGRES_DB:-oralexam}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oralexam}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-16379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    # Rasmiy minio/minio image Docker Hub'dan olib tashlangan — MinIO'ning jamoa build'i
+    image: ${MINIO_IMAGE:-pgsty/minio:RELEASE.2026-06-18T00-00-00Z}
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-oralexam}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - miniodata:/data
+    ports:
+      - "9000:9000"
+      - "127.0.0.1:9001:9001"
+
+  livekit:
+    image: livekit/livekit-server:v1.9.0
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      # Butun konfiguratsiya shu yerda — .env qiymatlari bilan to'ldiriladi
+      LIVEKIT_CONFIG: |
+        port: 7880
+        bind_addresses: [""]
+        log_level: info
+        rtc:
+          tcp_port: 7881
+          port_range_start: ${LIVEKIT_UDP_START:-52000}
+          port_range_end: ${LIVEKIT_UDP_END:-52100}
+          use_external_ip: ${LIVEKIT_USE_EXTERNAL_IP:-false}
+          node_ip: ${LIVEKIT_NODE_IP:?LIVEKIT_NODE_IP .env da berilishi kerak (LAN IP)}
+        redis:
+          address: redis:6379
+        keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls:
+            - http://backend:8000/api/v1/webhooks/livekit
+        room:
+          empty_timeout: 900
+          departure_timeout: 30
+        turn:
+          enabled: ${LIVEKIT_TURN_ENABLED:-false}
+          domain: ${LIVEKIT_TURN_DOMAIN:-localhost}
+          tls_port: ${LIVEKIT_TURN_TLS_PORT:-5349}
+          udp_port: ${LIVEKIT_TURN_UDP_PORT:-3478}
+          external_tls: true
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "${LIVEKIT_UDP_START:-52000}-${LIVEKIT_UDP_END:-52100}:${LIVEKIT_UDP_START:-52000}-${LIVEKIT_UDP_END:-52100}/udp"
+      - "${LIVEKIT_TURN_UDP_PORT:-3478}:${LIVEKIT_TURN_UDP_PORT:-3478}/udp"
+
+  egress:
+    image: livekit/egress:v1.9.0
+    restart: unless-stopped
+    # LiveKit bilan bitta tarmoq nomlar maydoni: signal ulanishi ws://127.0.0.1:7880 orqali.
+    # Media esa LIVEKIT_NODE_IP (LAN IP) orqali — Chrome loopback ICE'ni qabul qilmaydi.
+    network_mode: "service:livekit"
+    depends_on:
+      - livekit
+      - redis
+      - minio
+    cap_add:
+      - SYS_ADMIN
+    shm_size: "1gb"
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY}
+        api_secret: ${LIVEKIT_API_SECRET}
+        ws_url: ws://127.0.0.1:7880
+        insecure: true
+        log_level: ${EGRESS_LOG_LEVEL:-info}
+        redis:
+          address: redis:6379
+        cpu_cost:
+          room_composite_cpu_cost: ${EGRESS_COMPOSITE_CPU_COST:-1.0}
+          track_composite_cpu_cost: ${EGRESS_TRACK_COMPOSITE_CPU_COST:-0.5}
+          track_cpu_cost: 0.5
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      <<: *backend-env
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: ["arq", "app.worker.WorkerSettings"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_INTERNAL_URL: http://backend:8000
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+  # LAN yoki real domen uchun HTTPS:  docker compose --profile https up -d
+  caddy:
+    image: caddy:2.8-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - livekit
+      - minio
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      CADDY_TLS: ${CADDY_TLS:-internal}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    ports:
+      - "80:80"
+      - "443:443"
+      - "7443:7443"
+      - "9443:9443"
+
+volumes:
+  pgdata:
+  miniodata:
+  caddydata:

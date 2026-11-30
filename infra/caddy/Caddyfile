@@ -1,0 +1,35 @@
+# OralExam HTTPS (profile "https").
+#   CADDY_TLS=internal          -> self-signed (LAN)
+#   CADDY_TLS=admin@example.uz  -> Let's Encrypt (real domen)
+
+{
+	# IP manzil orqali ulanganda brauzer SNI yubormaydi — Caddy shu nom bo'yicha sertifikat beradi.
+	# Busiz LAN'da (https://192.168.x.x) TLS handshake "internal error" bilan uziladi.
+	default_sni {$PUBLIC_HOST}
+}
+
+# Sayt (Next.js; /api backendga Next orqali proksi qilinadi)
+{$PUBLIC_HOST} {
+	tls {$CADDY_TLS}
+	encode gzip
+	# Sahifalar keshlanmasin — yangi versiya chiqqanda telefonda eskisi ochilib qolmasin.
+	# /_next/static fayllari nomida xesh bor, ular uzoq keshlanaveradi.
+	@pages not path /_next/static/* /models/* /illustrations/*
+	header @pages {
+		Cache-Control "no-cache, must-revalidate"
+		defer
+	}
+	reverse_proxy frontend:3000
+}
+
+# LiveKit signal (WSS)
+{$PUBLIC_HOST}:7443 {
+	tls {$CADDY_TLS}
+	reverse_proxy livekit:7880
+}
+
+# MinIO — presigned URL'lar (Host sarlavhasi o'zgarmaydi, imzo to'g'ri qoladi)
+{$PUBLIC_HOST}:9443 {
+	tls {$CADDY_TLS}
+	reverse_proxy minio:9000
+}

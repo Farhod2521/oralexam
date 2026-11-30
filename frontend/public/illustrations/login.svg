@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice">
+  <!-- OralExam login illyustratsiyasi. Bu faylni o'zingizning rasmingiz bilan almashtirishingiz mumkin
+       (shu nom bilan: public/illustrations/login.svg yoki login.png — LoginPage'da yo'lni o'zgartiring). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0E3E7A"/>
+      <stop offset="0.55" stop-color="#0F7F94"/>
+      <stop offset="1" stop-color="#1FD1BE"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8F4F8"/>
+      <stop offset="1" stop-color="#CFE3EC"/>
+    </linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EAF2F7"/>
+      <stop offset="1" stop-color="#C9DCE8"/>
+    </linearGradient>
+    <linearGradient id="sweater" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#21366E"/>
+      <stop offset="1" stop-color="#16264F"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="900" fill="url(#bg)"/>
+  <path d="M0 260 C180 190 330 330 520 250 S800 170 800 170 V0 H0z" fill="url(#wave)"/>
+  <path d="M0 520 C220 430 420 600 800 470 V900 H0z" fill="url(#wave)"/>
+  <circle cx="640" cy="150" r="120" fill="#ffffff" opacity="0.05"/>
+  <circle cx="110" cy="760" r="160" fill="#ffffff" opacity="0.04"/>
+
+  <!-- nutq pufakchasi -->
+  <g transform="translate(470 230)">
+    <rect x="0" y="0" width="210" height="122" rx="61" fill="#E6F8F6" opacity="0.92"/>
+    <path d="M40 112 L22 150 L78 118 Z" fill="#E6F8F6" opacity="0.92"/>
+    <g fill="#13A897">
+      <rect x="46" y="54" width="10" height="16" rx="5"/>
+      <rect x="66" y="44" width="10" height="36" rx="5"/>
+      <rect x="86" y="34" width="10" height="56" rx="5"/>
+      <rect x="106" y="22" width="10" height="80" rx="5"/>
+      <rect x="126" y="38" width="10" height="48" rx="5"/>
+      <rect x="146" y="48" width="10" height="28" rx="5"/>
+      <rect x="166" y="56" width="10" height="12" rx="5"/>
+    </g>
+  </g>
+
+  <!-- stol -->
+  <path d="M0 700 L800 640 L800 900 L0 900 Z" fill="url(#desk)"/>
+
+  <!-- noutbuk -->
+  <g transform="translate(395 420)">
+    <ellipse cx="190" cy="320" rx="230" ry="18" fill="#0B2A4A" opacity="0.18" filter="url(#soft)"/>
+    <path d="M40 0 H360 a14 14 0 0 1 14 14 V250 H26 V14 a14 14 0 0 1 14 -14z" fill="#1F2A3A"/>
+    <rect x="40" y="16" width="320" height="222" rx="6" fill="url(#screen)"/>
+    <!-- ekrandagi o'qituvchi (soddalashtirilgan) -->
+    <rect x="40" y="16" width="320" height="222" rx="6" fill="#DCEBF1"/>
+    <rect x="60" y="40" width="70" height="120" rx="6" fill="#ffffff" opacity="0.6"/>
+    <circle cx="210" cy="104" r="40" fill="#E8B99A"/>
+    <path d="M168 98 C168 58 252 52 254 100 C246 82 214 76 190 84 C180 88 172 94 168 98z" fill="#3A2A24"/>
+    <path d="M140 238 C146 170 274 170 282 238z" fill="#1E2B4D"/>
+    <path d="M196 158 L210 196 L224 158z" fill="#ffffff"/>
+    <!-- boshqaruv tugmalari -->
+    <circle cx="186" cy="214" r="13" fill="#0F1B3D" opacity="0.75"/>
+    <rect x="182" y="206" width="8" height="12" rx="4" fill="#fff"/>
+    <circle cx="222" cy="214" r="13" fill="#0F1B3D" opacity="0.75"/>
+    <rect x="214" y="209" width="11" height="9" rx="2" fill="#fff"/>
+    <path d="M225 211 l5 -3 v12 l-5 -3z" fill="#fff"/>
+    <!-- asos -->
+    <path d="M0 250 H400 L380 276 H20 Z" fill="#B9C7D3"/>
+    <rect x="160" y="250" width="80" height="8" rx="4" fill="#9AAAB8"/>
+  </g>
+
+  <!-- o'quvchi (soddalashtirilgan, yonidan) -->
+  <g transform="translate(70 250)">
+    <!-- tana -->
+    <path d="M30 470 C20 360 70 290 150 280 C230 272 290 330 300 430 L310 520 L20 520 Z" fill="url(#sweater)"/>
+    <path d="M150 284 L170 330 L196 286 Z" fill="#F3F6FA"/>
+    <!-- bo'yin va bosh -->
+    <path d="M150 230 L196 230 L198 292 L150 292 Z" fill="#E2A985"/>
+    <ellipse cx="176" cy="170" rx="80" ry="90" fill="#EDB894"/>
+    <ellipse cx="248" cy="182" rx="10" ry="16" fill="#E2A985"/>
+    <!-- soch -->
+    <path d="M96 168 C86 90 150 56 206 72 C250 84 272 118 262 150 C240 120 214 112 196 116 C180 140 150 150 124 150 C116 166 112 186 108 200 C100 192 98 182 96 168z" fill="#1E1A1C"/>
+    <!-- quloqchin -->
+    <path d="M96 150 C96 70 250 50 262 150" stroke="#E8EEF4" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <rect x="80" y="140" width="38" height="62" rx="18" fill="#F4F7FA"/>
+    <rect x="86" y="150" width="20" height="42" rx="10" fill="#D7DFE7"/>
+    <!-- yuz detallari -->
+    <circle cx="230" cy="160" r="5" fill="#1E1A1C"/>
+    <path d="M222 140 q12 -6 22 0" stroke="#1E1A1C" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M226 206 q14 10 26 -2" stroke="#9C4A3C" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <!-- qo'l (tushuntirish ishorasi) -->
+    <path d="M250 360 C300 330 340 320 380 300" stroke="#16264F" stroke-width="44" stroke-linecap="round" fill="none"/>
+    <path d="M378 286 C404 270 432 270 438 286 C444 300 420 312 400 316 Z" fill="#EDB894"/>
+    <path d="M400 282 l24 -28 M410 290 l30 -22 M414 300 l30 -10" stroke="#EDB894" stroke-width="11" stroke-linecap="round"/>
+    <!-- ovoz to'lqinlari -->
+    <path d="M300 232 q14 22 0 44" stroke="#ffffff" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M322 218 q24 36 0 72" stroke="#ffffff" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.8"/>
+  </g>
+
+  <!-- kitoblar va daftar -->
+  <g transform="translate(560 740)">
+    <rect x="0" y="40" width="220" height="56" rx="8" fill="#7FA9C4"/>
+    <rect x="12" y="0" width="210" height="48" rx="8" fill="#178E8A"/>
+    <rect x="12" y="38" width="210" height="10" fill="#E9F2F5"/>
+  </g>
+  <g transform="translate(250 770) rotate(-4)">
+    <rect x="0" y="0" width="260" height="70" rx="6" fill="#ffffff"/>
+    <rect x="70" y="18" width="150" height="10" rx="5" fill="#1F2A3A"/>
+    <g fill="#8A97A6">
+      <circle cx="20" cy="66" r="4"/><circle cx="40" cy="66" r="4"/><circle cx="60" cy="66" r="4"/>
+      <circle cx="80" cy="66" r="4"/><circle cx="100" cy="66" r="4"/><circle cx="120" cy="66" r="4"/>
+    </g>
+  </g>
+
+  <!-- o'simlik -->
+  <g transform="translate(0 700)" fill="#3DBA6B">
+    <path d="M0 200 C10 120 60 80 130 60 C90 110 70 160 60 200z" opacity="0.9"/>
+    <path d="M0 140 C30 70 80 40 150 40 C100 80 60 120 30 170z" fill="#5BD27D" opacity="0.85"/>
+    <path d="M10 200 C40 150 90 130 160 140 C110 160 80 180 60 200z" fill="#2FA35B"/>
+  </g>
+</svg>

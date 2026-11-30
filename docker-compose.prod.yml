@@ -1,0 +1,180 @@
+# ============================================================
+# OralExam — PRODUCTION (server). Ishga tushirish:  sudo bash deploy.sh
+#
+# Serverda boshqa loyihalar ham bor deb hisoblanadi:
+#   * 80/443 ni Docker egallamaydi — ularni server nginx'i ishlatadi (deploy.sh sozlaydi);
+#   * frontend/backend/minio/livekit faqat 127.0.0.1 dagi BO'SH portlarda (deploy.sh tanlaydi);
+#   * tashqariga faqat LiveKit media portlari chiqadi: LIVEKIT_TCP_PORT (tcp) va UDP diapazon.
+#
+#   https://exam.tmsiti.uz        -> nginx -> frontend   (/api -> backend)
+#   https://api-exam.tmsiti.uz    -> nginx -> backend (/api), LiveKit (/livekit), MinIO (/<bucket>)
+# ============================================================
+name: oralexam
+
+x-backend-env: &backend-env
+  ENVIRONMENT: production
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-oralexam}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-oralexam}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:?}
+  COOKIE_SECURE: "true"
+  LIVEKIT_URL: http://livekit:7880
+  LIVEKIT_PUBLIC_URL: wss://${API_DOMAIN:?}/livekit
+  LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?}
+  LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?}
+  S3_ENDPOINT: minio:9000
+  S3_SECURE: "false"
+  # Presigned URL'lar shu manzil bilan imzolanadi; nginx /<bucket>/ ni MinIO'ga uzatadi (Host o'zgarmaydi)
+  S3_PUBLIC_ENDPOINT: ${API_DOMAIN:?}
+  S3_PUBLIC_SECURE: "true"
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:-oralexam}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?}
+  S3_BUCKET: ${S3_BUCKET:-oralexam}
+  EGRESS_S3_ENDPOINT: http://minio:9000
+  SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+  SEED_ADMIN_PHONE: ${SEED_ADMIN_PHONE:?}
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?}
+  SEED_DEMO: "false"
+  CORS_ORIGINS: https://${FRONTEND_DOMAIN:?},https://${API_DOMAIN:?}
+  JOIN_EARLY_MINUTES: ${JOIN_EARLY_MINUTES:-10}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-oralexam}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-oralexam}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oralexam}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: ${MINIO_IMAGE:-pgsty/minio:RELEASE.2026-06-18T00-00-00Z}
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-oralexam}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    volumes:
+      - miniodata:/data
+    ports:
+      - "127.0.0.1:${MINIO_PORT:?}:9000"
+
+  livekit:
+    image: livekit/livekit-server:v1.9.0
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        bind_addresses: [""]
+        log_level: info
+        rtc:
+          tcp_port: ${LIVEKIT_TCP_PORT:?}
+          port_range_start: ${LIVEKIT_UDP_START:?}
+          port_range_end: ${LIVEKIT_UDP_END:?}
+          use_external_ip: false
+          node_ip: ${LIVEKIT_NODE_IP:?}
+        redis:
+          address: redis:6379
+        keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls:
+            - http://backend:8000/api/v1/webhooks/livekit
+        room:
+          empty_timeout: 900
+          departure_timeout: 30
+    ports:
+      # Signal (WebSocket) — faqat nginx orqali: wss://API_DOMAIN/livekit
+      - "127.0.0.1:${LIVEKIT_HTTP_PORT:?}:7880"
+      # Media — tashqaridan ochiq bo'lishi shart (ichki va tashqi port bir xil)
+      - "${LIVEKIT_TCP_PORT:?}:${LIVEKIT_TCP_PORT:?}"
+      - "${LIVEKIT_UDP_START:?}-${LIVEKIT_UDP_END:?}:${LIVEKIT_UDP_START:?}-${LIVEKIT_UDP_END:?}/udp"
+
+  egress:
+    image: livekit/egress:v1.9.0
+    restart: unless-stopped
+    network_mode: "service:livekit"
+    depends_on:
+      - livekit
+      - redis
+      - minio
+    cap_add:
+      - SYS_ADMIN
+    shm_size: "1gb"
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY}
+        api_secret: ${LIVEKIT_API_SECRET}
+        ws_url: ws://127.0.0.1:7880
+        insecure: true
+        log_level: ${EGRESS_LOG_LEVEL:-info}
+        redis:
+          address: redis:6379
+        cpu_cost:
+          room_composite_cpu_cost: ${EGRESS_COMPOSITE_CPU_COST:-2.0}
+          track_composite_cpu_cost: ${EGRESS_TRACK_COMPOSITE_CPU_COST:-1.0}
+          track_cpu_cost: 0.5
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      <<: *backend-env
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:?}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: ["arq", "app.worker.WorkerSettings"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_INTERNAL_URL: http://backend:8000
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:?}:3000"
+
+volumes:
+  pgdata:
+  miniodata:

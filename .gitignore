@@ -1,0 +1,19 @@
+# Maxfiy sozlamalar — hech qachon GitHub'ga yuklanmaydi
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+node_modules/
+.next/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+frontend/public/models/*
+!frontend/public/models/README.md
+*.log
+.DS_Store
+Thumbs.db
