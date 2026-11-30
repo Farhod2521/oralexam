@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import ExamSession, Group, Ticket
 
-_TICKET_RE = re.compile(r"^\s*(\d+)\s*-\s*BILET\b", re.IGNORECASE)
+_TICKET_RE = re.compile(r"^\s*(?:([0-9]+)\s*-\s*BILET\b|БИЛЕТ\s*(?:№|N|#)?\s*([0-9]+))", re.IGNORECASE)
 _QUESTION_RE = re.compile(r"^\s*(\d+)\s*[.)]\s*(.+)$", re.DOTALL)
 _APOSTROPHES = str.maketrans({c: "'" for c in "‘’ʻʼ`´"})
 
@@ -36,7 +36,8 @@ def group_key(name: str) -> str:
 
 
 def is_reserve(name: str) -> bool:
-    return "zaxira" in (name or "").casefold()
+    value = (name or "").casefold()
+    return "zaxira" in value or "резерв" in value
 
 
 @dataclass
@@ -48,10 +49,11 @@ class ParsedTicket:
 @dataclass
 class ParsedGroup:
     name: str | None  # None — zaxira biletlar
+    language: str = "uz"
     tickets: list[ParsedTicket] = field(default_factory=list)
 
 
-def parse_docx(data: bytes) -> list[ParsedGroup]:
+def parse_docx(data: bytes, language: str | None = None) -> list[ParsedGroup]:
     try:
         doc = Document(io.BytesIO(data))
     except Exception as e:  # noqa: BLE001
@@ -66,12 +68,14 @@ def parse_docx(data: bytes) -> list[ParsedGroup]:
         if m_t:
             if cur_group is None:
                 continue
-            cur_ticket = ParsedTicket(number=int(m_t.group(1)))
+            number = int(m_t.group(1) or m_t.group(2))
+            cur_ticket = ParsedTicket(number=number)
             cur_group.tickets.append(cur_ticket)
             continue
         if _TICKET_RE.match(nxt) and not _QUESTION_RE.match(text):
             # sarlavha: guruh nomi yoki "Zaxira biletlar"
-            cur_group = ParsedGroup(name=None if is_reserve(text) else text)
+            inferred_ru = bool(re.search(r"[А-Яа-яЁё]", text) or "БИЛЕТ" in nxt.upper())
+            cur_group = ParsedGroup(name=None if is_reserve(text) else text, language=language or ("ru" if inferred_ru else "uz"))
             groups.append(cur_group)
             cur_ticket = None
             continue
@@ -119,11 +123,13 @@ async def import_tickets(db: AsyncSession, parsed: list[ParsedGroup]) -> ImportR
         if pg.name:
             g = await find_group(db, pg.name)
             if g is None:
-                g = Group(name=pg.name)
+                g = Group(name=pg.name, language=pg.language)
                 db.add(g)
                 await db.flush()
                 rep.groups_created.append(pg.name)
             else:
+                if pg.language in ("uz", "ru") and g.language != pg.language:
+                    g.language = pg.language
                 if g.name != pg.name:
                     taken = (await db.execute(select(Group.id).where(Group.name == pg.name))).scalar_one_or_none()
                     if not taken:

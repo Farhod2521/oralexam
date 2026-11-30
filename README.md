@@ -420,3 +420,16 @@ python scripts/e2e_smoke.py
 To'liq ro'yxat: http://localhost:8000/api/docs. Asosiy guruhlar:
 `/auth/*`, `/me/sessions`, `/sessions/{id}/{consent,precheck,calibration,token,events,...}`,
 `/teacher/*`, `/sessions/{id}/{start,end,markers,notes,review,grade}`, `/admin/*`, `/webhooks/livekit`.
+
+
+### Rus guruhlar va ruscha biletlar
+
+Ruscha Word fayl (`magistrlar_uchun_oraliq_nazorat_savollari_rus_guruhlar_uchun.docx`) import qilinsa,
+`БИЛЕТ № 1` formati taniladi va guruhlar `language=ru` bilan yaratiladi. Talabalar ro'yxatini XLSX/CSV orqali qo'shish:
+
+```bash
+docker compose -f docker-compose.prod.yml cp rus_students.xlsx backend:/tmp/rus_students.xlsx
+docker compose -f docker-compose.prod.yml exec backend \n  python -m scripts.import_russian_students /tmp/rus_students.xlsx
+```
+
+Fayl ustunlari: `Guruh`, `Talabaning F.I.Sh.`, `Login` (ixtiyoriy), `Parol` (ixtiyoriy).

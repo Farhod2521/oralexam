@@ -228,7 +228,7 @@ async def teacher_groups(user: User = Depends(require_teacher), db: AsyncSession
             ExamSession.student_id.in_([x.id for x in students]),
             ExamSession.status.in_([SessionStatus.finished, SessionStatus.graded]),
         ).distinct())).scalars().all()) if students else 0
-        out.append(TeacherGroupOut(id=g.id, name=g.name, teacherless_enabled=g.teacherless_enabled,
+        out.append(TeacherGroupOut(id=g.id, name=g.name, language=g.language, teacherless_enabled=g.teacherless_enabled,
                                    teacherless_start_at=g.teacherless_start_at, teacherless_end_at=g.teacherless_end_at,
                                    student_count=len(students), active_count=active, submitted_count=submitted))
     return out
@@ -258,7 +258,7 @@ async def set_teacherless(
         ExamSession.student_id.in_([x.id for x in students]),
         ExamSession.status.in_([SessionStatus.finished, SessionStatus.graded]),
     ).distinct())).scalars().all()) if students else 0
-    return TeacherGroupOut(id=g.id, name=g.name, teacherless_enabled=g.teacherless_enabled,
+    return TeacherGroupOut(id=g.id, name=g.name, language=g.language, teacherless_enabled=g.teacherless_enabled,
                            teacherless_start_at=g.teacherless_start_at, teacherless_end_at=g.teacherless_end_at,
                            student_count=len(students), active_count=sum(1 for x in students if x.is_active),
                            submitted_count=submitted)

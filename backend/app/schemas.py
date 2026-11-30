@@ -26,12 +26,14 @@ class ChangePasswordIn(BaseModel):
 class GroupOut(ORM):
     id: uuid.UUID
     name: str
+    language: str = "uz"
     teacherless_enabled: bool = False
 
 
 class TeacherGroupOut(BaseModel):
     id: uuid.UUID
     name: str
+    language: str = "uz"
     teacherless_enabled: bool
     teacherless_start_at: datetime | None = None
     teacherless_end_at: datetime | None = None

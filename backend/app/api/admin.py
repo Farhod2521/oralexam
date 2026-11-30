@@ -413,6 +413,10 @@ async def import_tickets_docx(
         raise bad_request("Fayl juda katta (10 MB gacha)")
     try:
         parsed = tickets_svc.parse_docx(data)
+        # Ruscha Word sarlavha/bilet formati bo'lsa guruh tili ru bo'ladi.
+        if any(g.language == "ru" for g in parsed):
+            for g in parsed:
+                g.language = "ru"
     except ValueError as e:
         raise bad_request(str(e), "bad_docx") from e
     rep = await tickets_svc.import_tickets(db, parsed)
