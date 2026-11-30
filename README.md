@@ -226,6 +226,17 @@ docker compose -f docker-compose.prod.yml cp backend:/tmp/biao26_logins.xlsx .  
 O'quvchi logini: familiya va ism bosh harflari + `202612` + tartib raqami (Abidjanova Shohida → `ASH-2026121`),
 paroli — 6 xonali son (faqat yaratilganda chiqariladi). O'qituvchi: `kuchkarov` / `12345678`.
 
+**BIAo'-26 o'quvchilarini bugungi suhbatlarga qo'yish:**
+```bash
+docker compose -f docker-compose.prod.yml exec backend   python -m scripts.schedule_biao26_today
+```
+Default: birinchi suhbat hozirdan 10 daqiqa keyin, har biri 20 daqiqadan. Masalan, aniq 09:00 dan
+15 daqiqalik suhbatlar:
+```bash
+docker compose -f docker-compose.prod.yml exec backend   python -m scripts.schedule_biao26_today --start 09:00 --duration 15
+```
+Skript qayta ishga tushirilsa, shu o'quvchiga bugungi mavjud suhbat bo'lsa, takror yaratmaydi.
+
 Loglar: `docker compose -f docker-compose.prod.yml logs -f backend` ·
 To'xtatish: `docker compose -f docker-compose.prod.yml down` (ma'lumotlar volume'larda saqlanadi).
 
