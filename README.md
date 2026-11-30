@@ -200,11 +200,31 @@ qo'shasiz ("Foydalanuvchilar" → "Yangi foydalanuvchi" yoki Excel import).
 
 **Yangilash** (GitHub'dagi yangi versiya): `cd oralexam && sudo bash deploy.sh --pull`
 
-**BIAo'-26 guruhini qo'shish** (17 o'quvchi + o'qituvchi, `backend/scripts/add_biao26.py`):
+### Oraliq nazorat biletlari
+
+Biletlar Word fayldan yuklanadi (fayl GitHub'ga **yuklanmaydi** — repo ochiq):
+guruh nomi → `1-BILET` → `1. Savol...`; `Zaxira biletlar` bo'limi barcha guruhlarga ko'rinadi.
+
+- Admin panel: **Biletlar** → "Word fayldan yuklash".
+- Yoki serverda:
+  ```bash
+  docker compose -f docker-compose.prod.yml cp "savollar.docx" backend:/tmp/savollar.docx
+  docker compose -f docker-compose.prod.yml exec backend python -m scripts.import_tickets /tmp/savollar.docx
+  ```
+Qayta yuklansa — guruh+raqam bo'yicha yangilanadi. Faylda yangi guruh bo'lsa, u yaratiladi.
+
+O'quvchi suhbatga kirishdan oldin **o'z guruhining bilet raqamini** tanlaydi (yozma ishni shu bilet bo'yicha
+yozgan). Bilet savollari suhbat savollariga aylanadi: o'quvchi ekranida (kompyuterda o'ng panel, telefonda pastki
+panel) va o'qituvchi sahifasida ko'rinib turadi. O'qituvchi "Savol berildi" ni bosganda o'quvchida shu savol
+ajralib turadi. O'qituvchi suhbat davomida biletni almashtira oladi; o'quvchi — faqat suhbat boshlanguncha.
+
+**BIAo‘-26 guruhini qo'shish** (17 o'quvchi + o'qituvchi, `backend/scripts/add_biao26.py`):
 ```bash
 docker compose -f docker-compose.prod.yml exec backend python -m scripts.add_biao26
+docker compose -f docker-compose.prod.yml cp backend:/tmp/biao26_logins.xlsx .   # login/parollar Excel'da
 ```
-Login/parol: o'quvchilar `student-1` … `student-17` (parol login bilan bir xil), o'qituvchi `kuchkarov` / `12345678`.
+O'quvchi logini: familiya va ism bosh harflari + `202612` + tartib raqami (Abidjanova Shohida → `ASH-2026121`),
+paroli — 6 xonali son (faqat yaratilganda chiqariladi). O'qituvchi: `kuchkarov` / `12345678`.
 
 Loglar: `docker compose -f docker-compose.prod.yml logs -f backend` ·
 To'xtatish: `docker compose -f docker-compose.prod.yml down` (ma'lumotlar volume'larda saqlanadi).

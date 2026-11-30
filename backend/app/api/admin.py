@@ -9,7 +9,7 @@ from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.common import session_out
+from app.api.common import session_out, ticket_out
 from app.core.errors import bad_request, conflict, not_found
 from app.core.security import generate_password, hash_password
 from app.db import get_db
@@ -23,6 +23,7 @@ from app.models import (
     Role,
     SessionQuestion,
     SessionStatus,
+    Ticket,
     User,
 )
 from app.schemas import (
@@ -37,6 +38,7 @@ from app.schemas import (
     UserUpdate,
 )
 from app.services import credentials, excel_io
+from app.services import tickets as tickets_svc
 from app.services.audit import audit
 from app.services.settings_service import DEFAULTS, convert_score, get_all_settings, put_setting, scale_max
 from app.utils import as_utc, normalize_phone, utcnow
@@ -377,6 +379,49 @@ async def bulk_reset(body: BulkResetIn, request: Request, admin: User = Depends(
                 entity_id=body.group_id, data={"count": len(rows)}, ip=client_ip(request))
     await db.commit()
     return CredentialsOut(batch_id=await credentials.store_batch(rows), credentials=rows, created=len(rows))
+
+
+# ---------------- Biletlar (oraliq nazorat) ----------------
+@router.get("/tickets")
+async def list_tickets(_: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    """Guruhlar bo'yicha biletlar (zaxira — oxirida)."""
+    rows = (await db.execute(select(Ticket))).scalars().all()
+    by: dict[str, dict] = {}
+    for t in rows:
+        key = str(t.group_id) if t.group_id else "reserve"
+        g = by.setdefault(key, {
+            "group_id": str(t.group_id) if t.group_id else None,
+            "group": t.group.name if t.group else None,
+            "reserve": t.group_id is None,
+            "tickets": [],
+        })
+        g["tickets"].append(ticket_out(t).model_dump(mode="json"))
+    out = sorted(by.values(), key=lambda g: (g["reserve"], (g["group"] or "").casefold()))
+    for g in out:
+        g["tickets"].sort(key=lambda x: x["number"])
+    return out
+
+
+@router.post("/tickets/import")
+async def import_tickets_docx(
+    request: Request, file: UploadFile = File(...),
+    admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db),
+):
+    """Word (.docx) fayldan guruhlar va biletlarni yuklash. Qayta yuklansa — yangilanadi (takrorlanmaydi)."""
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise bad_request("Fayl juda katta (10 MB gacha)")
+    try:
+        parsed = tickets_svc.parse_docx(data)
+    except ValueError as e:
+        raise bad_request(str(e), "bad_docx") from e
+    rep = await tickets_svc.import_tickets(db, parsed)
+    await audit(db, "tickets_imported", actor_id=admin.id, data=rep.as_dict(), ip=client_ip(request))
+    await db.commit()
+    return {
+        **rep.as_dict(),
+        "groups": [{"group": g.name or "Zaxira", "tickets": len(g.tickets)} for g in parsed],
+    }
 
 
 @router.get("/users/import-template")

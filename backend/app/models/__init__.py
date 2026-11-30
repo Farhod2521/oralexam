@@ -59,6 +59,22 @@ class RefreshToken(Base):
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 
+class Ticket(Base):
+    """Oraliq nazorat bileti: guruh uchun raqamlangan savollar to'plami. group_id=None — zaxira bilet."""
+
+    __tablename__ = "tickets"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    number: Mapped[int] = mapped_column(Integer)
+    questions: Mapped[list] = mapped_column(JSONType, default=list)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
+
+    group: Mapped[Group | None] = relationship(lazy="selectin")
+
+
 class ExamSession(Base):
     __tablename__ = "exam_sessions"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -82,12 +98,18 @@ class ExamSession(Base):
     student_connected: Mapped[bool] = mapped_column(Boolean, default=False)
     student_last_seen: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     teacher_connected: Mapped[bool] = mapped_column(Boolean, default=False)
+    # O'quvchi suhbatdan oldin tanlagan bilet (yozma ishini shu bilet bo'yicha yozgan)
+    ticket_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    ticket_chosen_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
 
     teacher: Mapped[User] = relationship(foreign_keys=[teacher_id], lazy="selectin")
     student: Mapped[User] = relationship(foreign_keys=[student_id], lazy="selectin")
+    ticket: Mapped[Ticket | None] = relationship(lazy="selectin")
     checks: Mapped["SessionCheck | None"] = relationship(
         back_populates="session", uselist=False, lazy="selectin", cascade="all, delete-orphan"
     )
@@ -226,5 +248,5 @@ class AuditLog(Base):
 __all__ = [
     "AuditLog", "Decision", "EventLabel", "ExamSession", "Grade", "Group", "Marker", "MarkerKind",
     "ProctorEvent", "Recording", "RecordingKind", "RecordingStatus", "RefreshToken", "Role",
-    "SessionCheck", "SessionQuestion", "SessionStatus", "Setting", "Severity", "User",
+    "SessionCheck", "SessionQuestion", "SessionStatus", "Setting", "Severity", "Ticket", "User",
 ]

@@ -15,13 +15,14 @@ import { useAuth, useRequireRole } from "@/lib/auth";
 import { deviceId } from "@/lib/device";
 import { AUDIO_CAPTURE, TOPIC_PROCTOR, TOPIC_TEACHER, decode, publish, roomOptions, type ProctorMsg } from "@/lib/live";
 import { fmtOffset, serverNow, syncTime } from "@/lib/time";
-import type { EventRow, ExamSession, LiveKitToken, Question, ReviewData } from "@/lib/types";
+import type { EventRow, ExamSession, LiveKitToken, Question, ReviewData, Ticket } from "@/lib/types";
 
 export default function TeacherLivePage() {
   const { id } = useParams<{ id: string }>();
   const { ready } = useRequireRole(["teacher", "admin"]);
   const { user } = useAuth();
-  const { data: session, mutate } = useSWR<ExamSession>(ready ? `/sessions/${id}` : null, fetcher);
+  // o'quvchi biletni tanlashi bilan o'qituvchida ham ko'rinsin
+  const { data: session, mutate } = useSWR<ExamSession>(ready ? `/sessions/${id}` : null, fetcher, { refreshInterval: 8000 });
   const [tok, setTok] = useState<LiveKitToken | null>(null);
   const [err, setErr] = useState("");
 
@@ -103,7 +104,23 @@ function LiveInner({ session, refresh, observer }: { session: ExamSession; refre
   const [now, setNow] = useState(serverNow());
   const [busy, setBusy] = useState(false);
 
-  const { data: questions } = useSWR<Question[]>(`/sessions/${session.id}/questions`, fetcher);
+  const { data: questions, mutate: mutateQuestions } = useSWR<Question[]>(`/sessions/${session.id}/questions`, fetcher, { refreshInterval: 8000 });
+  const { data: tickets } = useSWR<Ticket[]>(`/sessions/${session.id}/tickets`, fetcher);
+  const ticketKey = session.ticket?.id;
+  useEffect(() => {
+    mutateQuestions();
+  }, [ticketKey, mutateQuestions]);
+  const changeTicket = async (ticketId: string) => {
+    if (!ticketId || ticketId === session.ticket?.id) return;
+    try {
+      await api(`/sessions/${session.id}/ticket`, { body: { ticket_id: ticketId } });
+      refresh();
+      mutateQuestions();
+      setAsked({});
+    } catch (e) {
+      toast(errMsg(e), "err");
+    }
+  };
   const [asked, setAsked] = useState<Record<string, number>>({});
   const [shownQ, setShownQ] = useState<string | null>(null);
   const [notes, setNotes] = useState<string>("");
@@ -228,6 +245,11 @@ function LiveInner({ session, refresh, observer }: { session: ExamSession; refre
     try {
       await api(`/sessions/${session.id}/markers`, { body: { kind: "question", question_id: q.id } });
       setAsked((a) => ({ ...a, [q.id]: serverNow() }));
+      // o'quvchi ekranida shu savol ajralib turadi
+      if (session.ticket) {
+        publish(room, TOPIC_TEACHER, { kind: "question", text: q.text, index: q.order });
+        setShownQ(q.id);
+      }
     } catch (e) {
       toast(errMsg(e), "err");
     }
@@ -303,7 +325,33 @@ function LiveInner({ session, refresh, observer }: { session: ExamSession; refre
       <div className="grid flex-1 gap-4 p-4 xl:grid-cols-[280px_1fr_340px]">
         {/* Chap: savollar */}
         <Card className="flex max-h-[calc(100vh-110px)] flex-col overflow-hidden">
-          <CardHeader title={t.live.questions} />
+          <CardHeader
+            title={t.live.questions}
+            actions={
+              session.ticket ? (
+                <Badge color="teal" className="px-3 py-1 text-sm">
+                  {session.ticket.reserve ? t.ticket.reserveN(session.ticket.number) : t.ticket.ticketN(session.ticket.number)}
+                </Badge>
+              ) : undefined
+            }
+          />
+          {tickets && tickets.length > 0 && !observer && status !== "finished" && status !== "graded" && (
+            <div className="border-b border-slate-100 px-3 py-2.5">
+              <Select
+                className="h-9 text-sm"
+                value={session.ticket?.id || ""}
+                onChange={(e) => {
+                  if (confirmAsk(t.live.ticketChangeConfirm)) changeTicket(e.target.value);
+                }}
+                aria-label={t.live.ticketSelect}
+              >
+                <option value="">{session.ticket ? t.live.ticketSelect : t.live.ticketNotChosen}</option>
+                {tickets.map((x) => (
+                  <option key={x.id} value={x.id}>{x.reserve ? t.ticket.reserveN(x.number) : t.ticket.ticketN(x.number)}</option>
+                ))}
+              </Select>
+            </div>
+          )}
           <div className="flex-1 space-y-2 overflow-y-auto p-3">
             {!questions?.length && <div className="py-6 text-center text-sm text-ink-muted">{t.app.empty}</div>}
             {questions?.map((q, i) => (

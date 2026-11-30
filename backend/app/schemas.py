@@ -86,6 +86,18 @@ class SessionUpdate(BaseModel):
     teacher_id: uuid.UUID | None = None
 
 
+class TicketOut(BaseModel):
+    id: uuid.UUID
+    number: int
+    reserve: bool = False
+    group: str | None = None
+    questions: list[str] = []
+
+
+class TicketChooseIn(BaseModel):
+    ticket_id: uuid.UUID
+
+
 class SessionOut(BaseModel):
     id: uuid.UUID
     subject: str
@@ -112,6 +124,9 @@ class SessionOut(BaseModel):
     grade_score: float | None = None
     grade_scale_max: int | None = None
     decision: Decision | None = None
+    ticket: TicketOut | None = None
+    # o'quvchining guruhi (yoki zaxira) uchun biletlar bor — suhbatdan oldin bilet tanlash kerak
+    ticket_required: bool = False
 
 
 class ConsentIn(BaseModel):

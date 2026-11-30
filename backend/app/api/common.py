@@ -1,10 +1,23 @@
-from app.models import Decision, ExamSession, ProctorEvent, Role, User
-from app.schemas import EventOut, SessionOut, UserBrief
+import uuid
+
+from app.models import Decision, ExamSession, ProctorEvent, Role, Ticket, User
+from app.schemas import EventOut, SessionOut, TicketOut, UserBrief
 from app.services import storage
 from app.services.sessions import can_enter, event_offset_ms, student_stage
 
 
-def session_out(s: ExamSession, viewer: User) -> SessionOut:
+def ticket_out(t: Ticket, with_questions: bool = True) -> TicketOut:
+    return TicketOut(
+        id=t.id, number=t.number, reserve=t.group_id is None,
+        group=t.group.name if t.group else None,
+        questions=list(t.questions or []) if with_questions else [],
+    )
+
+
+def session_out(
+    s: ExamSession, viewer: User, ticket_scope: tuple[set[uuid.UUID], bool] | None = None
+) -> SessionOut:
+    """ticket_scope — tickets.ticket_scope() natijasi; berilsa ticket_required hisoblanadi."""
     c = s.checks
     is_staff = viewer.role in (Role.teacher, Role.admin)
     g = s.grade
@@ -39,6 +52,10 @@ def session_out(s: ExamSession, viewer: User) -> SessionOut:
         grade_score=g.score if show_score else None,
         grade_scale_max=g.scale_max if show_score else None,
         decision=g.decision if show_decision else None,
+        ticket=ticket_out(s.ticket) if s.ticket else None,
+        ticket_required=bool(
+            ticket_scope and (ticket_scope[1] or (s.student.group_id in ticket_scope[0]))
+        ),
     )
 
 

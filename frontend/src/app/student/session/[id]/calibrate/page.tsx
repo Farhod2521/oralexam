@@ -122,7 +122,7 @@ function CalibrateInner() {
   if (phase === "intro") {
     return (
       <div className="min-h-screen bg-slate-50">
-        <StudentStepper current={2} />
+        <StudentStepper current={3} />
         <main className="mx-auto max-w-3xl px-4 py-10">
           <Card className="p-8 text-center">
             <h1 className="mb-3 text-2xl font-extrabold text-ink">{t.steps.calibrate}</h1>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { StudentStepper } from "@/components/StudentStepper";
 import { Button, Card, ErrorBox, PageLoader } from "@/components/ui";
@@ -20,7 +20,13 @@ export default function ConsentPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  if (!ready || !s) return <PageLoader />;
+  // Bilet tanlanmagan bo'lsa — avval bilet sahifasi
+  const needTicket = !!s && s.ticket_required && !s.ticket;
+  useEffect(() => {
+    if (needTicket) router.replace(`/student/session/${id}/ticket`);
+  }, [needTicket, id, router]);
+
+  if (!ready || !s || needTicket) return <PageLoader />;
 
   const submit = async () => {
     setBusy(true);
@@ -37,12 +43,17 @@ export default function ConsentPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <StudentStepper current={0} />
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <Card className="p-8">
+      <StudentStepper current={1} />
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
+        <Card className="p-5 sm:p-8">
           <h1 className="mb-1 text-2xl font-extrabold text-ink">{t.consent.title}</h1>
-          <div className="mb-6 text-sm text-ink-muted">
-            {s.subject} · {s.teacher.full_name}
+          <div className="mb-6 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            <span>{s.subject} · {s.teacher.full_name}</span>
+            {s.ticket && (
+              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700 ring-1 ring-brand-200">
+                {s.ticket.reserve ? t.ticket.reserveN(s.ticket.number) : t.ticket.ticketN(s.ticket.number)}
+              </span>
+            )}
           </div>
           <p className="mb-4 text-ink-soft">{t.consent.intro}</p>
           <ul className="mb-6 space-y-3">

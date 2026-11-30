@@ -8,12 +8,12 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.common import session_out
+from app.api.common import session_out, ticket_out
 from app.config import settings
 from app.core.errors import AppError, bad_request, conflict
 from app.db import get_db
 from app.deps import client_ip, get_current_user, require_student
-from app.models import ExamSession, ProctorEvent, Role, SessionStatus, Severity, User
+from app.models import ExamSession, ProctorEvent, Role, SessionQuestion, SessionStatus, Severity, Ticket, User
 from app.schemas import (
     CalibrationIn,
     ConsentIn,
@@ -21,9 +21,12 @@ from app.schemas import (
     LiveKitTokenOut,
     SessionOut,
     TokenRequest,
+    TicketChooseIn,
+    TicketOut,
 )
 from app.services import livekit_service as lks
 from app.services import presence, storage
+from app.services import tickets as tickets_svc
 from app.services.audit import audit
 from app.services.sessions import (
     ACTIVE_STATUSES,
@@ -63,13 +66,53 @@ async def my_sessions(user: User = Depends(require_student), db: AsyncSession = 
             .order_by(ExamSession.scheduled_at)
         )
     ).scalars().all()
-    return [session_out(s, user) for s in rows]
+    scope = await tickets_svc.ticket_scope(db)
+    return [session_out(s, user, scope) for s in rows]
 
 
 @router.get("/sessions/{session_id}", response_model=SessionOut)
 async def get_session(session_id: uuid.UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     s = await load_session(db, session_id, user)
-    return session_out(s, user)
+    return session_out(s, user, await tickets_svc.ticket_scope(db))
+
+
+# ---------- Bilet tanlash ----------
+@router.get("/sessions/{session_id}/tickets", response_model=list[TicketOut])
+async def session_tickets(session_id: uuid.UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """O'quvchi tanlashi mumkin bo'lgan biletlar: o'z guruhiniki + zaxira (savollari bilan)."""
+    s = await load_session(db, session_id, user)
+    return [ticket_out(t) for t in await tickets_svc.tickets_for_group(db, s.student.group_id)]
+
+
+@router.post("/sessions/{session_id}/ticket", response_model=SessionOut)
+async def choose_ticket(
+    session_id: uuid.UUID, body: TicketChooseIn, request: Request,
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    """Bilet tanlash: bilet savollari suhbat savollariga aylanadi va o'quvchiga ham ko'rsatiladi.
+
+    O'quvchi — suhbat boshlanguncha; o'qituvchi/admin — suhbat tugaguncha o'zgartira oladi.
+    """
+    s = await load_session(db, session_id, user)
+    is_staff = user.role in (Role.teacher, Role.admin)
+    allowed = (SessionStatus.scheduled, SessionStatus.waiting) + ((SessionStatus.in_progress,) if is_staff else ())
+    if s.status not in allowed:
+        raise conflict("Suhbat boshlangan — biletni endi o'zgartirib bo'lmaydi", "ticket_locked")
+    t = await db.get(Ticket, body.ticket_id)
+    if not t or (t.group_id is not None and t.group_id != s.student.group_id):
+        raise bad_request("Bu bilet sizning guruhingizga tegishli emas", "ticket_invalid")
+    s.ticket_id = t.id
+    s.ticket_chosen_at = utcnow()
+    s.show_questions_to_student = True
+    s.questions.clear()
+    await db.flush()
+    for i, text in enumerate(t.questions or []):
+        s.questions.append(SessionQuestion(session_id=s.id, order=i, text=text))
+    await audit(db, "ticket_chosen", actor_id=user.id, entity_type="session", entity_id=s.id,
+                data={"ticket": t.number, "reserve": t.group_id is None}, ip=client_ip(request))
+    await db.commit()
+    await db.refresh(s)
+    return session_out(s, user, await tickets_svc.ticket_scope(db))
 
 
 @router.get("/sessions/{session_id}/state")
@@ -108,6 +151,10 @@ async def give_consent(
     _ensure_student_window(s)
     if not body.agreed:
         raise bad_request("Davom etish uchun rozilik kerak", "consent_required")
+    if s.ticket_id is None:
+        groups, reserve = await tickets_svc.ticket_scope(db)
+        if reserve or s.student.group_id in groups:
+            raise AppError(409, "ticket_required", "Avval topshirgan bilet raqamingizni tanlang")
     c = await get_checks(db, s)
     c.consent_at = utcnow()
     c.consent_version = body.version

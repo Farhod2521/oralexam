@@ -4,9 +4,9 @@ import clsx from "clsx";
 import { t } from "@/i18n/uz";
 import { Icon, Logo } from "./ui";
 
-const STEPS = [t.steps.consent, t.steps.check, t.steps.calibrate, t.steps.wait];
+const STEPS = [t.steps.ticket, t.steps.consent, t.steps.check, t.steps.calibrate, t.steps.wait];
 
-export function StudentStepper({ current }: { current: 0 | 1 | 2 | 3 }) {
+export function StudentStepper({ current }: { current: 0 | 1 | 2 | 3 | 4 }) {
   return (
     <header className="border-b border-slate-200/70 bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-10 gap-y-3 px-3 py-3 sm:px-6 sm:py-4">
@@ -19,7 +19,7 @@ export function StudentStepper({ current }: { current: 0 | 1 | 2 | 3 }) {
             const active = i === current;
             return (
               <li key={label} className="flex items-start">
-                <div className="flex w-[72px] flex-col items-center gap-1.5 sm:w-28">
+                <div className="flex w-[58px] flex-col items-center gap-1.5 sm:w-24">
                   <span
                     className={clsx(
                       "flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold sm:h-10 sm:w-10 sm:text-base",
@@ -33,7 +33,7 @@ export function StudentStepper({ current }: { current: 0 | 1 | 2 | 3 }) {
                   <span className={clsx("rounded-lg px-1.5 py-0.5 text-[11px] sm:px-3 sm:text-sm", active ? "bg-brand-100 font-semibold text-ink" : "text-ink-soft")}>{label}</span>
                 </div>
                 {i < STEPS.length - 1 && (
-                  <span className={clsx("mt-4 h-[3px] w-3 rounded sm:mt-5 sm:w-20", i < current ? "bg-brand-500" : "bg-slate-200")} />
+                  <span className={clsx("mt-4 h-[3px] w-2 rounded sm:mt-5 sm:w-14", i < current ? "bg-brand-500" : "bg-slate-200")} />
                 )}
               </li>
             );

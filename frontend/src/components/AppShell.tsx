@@ -20,6 +20,7 @@ const NAV: Record<Role, { href: string; label: string; icon: NavIcon }[]> = {
     { href: "/admin/users", label: t.nav.users, icon: "users" },
     { href: "/admin/sessions", label: t.nav.allSessions, icon: "calendar" },
     { href: "/admin/results", label: t.nav.results, icon: "chart" },
+    { href: "/admin/tickets", label: t.nav.tickets, icon: "book" },
     { href: "/admin/settings", label: t.nav.settings, icon: "gear" },
     { href: "/admin/audit", label: t.nav.audit, icon: "list" },
   ],

@@ -41,7 +41,7 @@ function RoomInner() {
   const { id } = useParams<{ id: string }>();
   const debug = useSearchParams().get("debug") === "1";
   const { ready } = useRequireRole(["student"]);
-  const { data: session } = useSWR<ExamSession>(ready ? `/sessions/${id}` : null, fetcher);
+  const { data: session } = useSWR<ExamSession>(ready ? `/sessions/${id}` : null, fetcher, { refreshInterval: 15000 });
   const { data: cfg } = useSWR<ProctorCfg>(ready ? `/sessions/${id}/proctor-config` : null, fetcher);
   const [tok, setTok] = useState<LiveKitToken | null>(null);
   const [tokErr, setTokErr] = useState<{ msg: string; code?: string } | null>(null);
@@ -65,7 +65,7 @@ function RoomInner() {
   if (tokErr) {
     return (
       <div className="min-h-screen bg-slate-50">
-        <StudentStepper current={3} />
+        <StudentStepper current={4} />
         <main className="mx-auto max-w-xl px-4 py-16">
           <Card className="p-8 text-center">
             <ErrorBox>{tokErr.code === "duplicate_login" ? `${t.room.duplicate}. ${tokErr.msg}` : tokErr.msg}</ErrorBox>
@@ -129,6 +129,11 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
   const [micOk, setMicOk] = useState(true);
   const [teacherMsg, setTeacherMsg] = useState<string | null>(null);
   const [question, setQuestion] = useState<string | null>(null);
+  const [activeQ, setActiveQ] = useState<number | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const ticketQs = session.ticket?.questions ?? [];
+  const hasQ = ticketQs.length > 0;
+  const ticketLabel = session.ticket ? (session.ticket.reserve ? t.ticket.reserveN(session.ticket.number) : t.ticket.ticketN(session.ticket.number)) : "";
   const [now, setNow] = useState(serverNow());
   const lastAlertRef = useRef<string>("");
 
@@ -167,7 +172,10 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
       if (m.kind === "warning") {
         setTeacherMsg(m.text);
         setTimeout(() => setTeacherMsg(null), 7000);
-      } else if (m.kind === "question") setQuestion(m.text);
+      } else if (m.kind === "question") {
+        setQuestion(m.text);
+        setActiveQ(m.text === null ? null : typeof m.index === "number" ? m.index : null);
+      }
       else if (m.kind === "session_started" || m.kind === "session_ended") pollState();
     };
     room.on(RoomEvent.DataReceived, onData);
@@ -382,11 +390,11 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
 
   return (
     <div className={clsx("relative min-h-screen", phase === "exam" ? "bg-slate-950" : "bg-slate-50")}>
-      {phase === "waiting" && <StudentStepper current={3} />}
+      {phase === "waiting" && <StudentStepper current={4} />}
 
       {/* Asosiy oyna: o'qituvchi */}
       {phase === "exam" && (
-        <div className="fixed inset-0">
+        <div className={clsx("fixed inset-0", hasQ && "lg:right-[400px]")}>
           {teacherTrack ? (
             <VideoTrack trackRef={teacherTrack} className="h-full w-full object-cover" />
           ) : (
@@ -402,7 +410,7 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
 
       {phase === "exam" && <RecordingPill elapsed={elapsed} />}
       {phase === "exam" && level !== "ok" && (
-        <div className={clsx("fixed right-4 top-4 z-30 flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold shadow-lg ring-2", level === "critical" ? "bg-red-600 text-white ring-red-300" : "bg-amber-900/90 text-white ring-amber-400")}>
+        <div className={clsx("fixed right-4 top-4 z-30 flex items-center gap-2 rounded-full px-5 py-2.5 font-semibold shadow-lg ring-2", hasQ && "lg:right-[420px]", level === "critical" ? "bg-red-600 text-white ring-red-300" : "bg-amber-900/90 text-white ring-amber-400")}>
           <span className="text-amber-300">{Icon.warn()}</span> {t.room.warning}
         </div>
       )}
@@ -410,10 +418,65 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
       {phase === "exam" && !bannerText && teacherMsg && <TopBanner text={teacherMsg} tone="blue" />}
       {conn === ConnectionState.Reconnecting && <TopBanner text={t.room.reconnecting} tone="red" />}
 
-      {question && phase === "exam" && (
+      {question && phase === "exam" && !hasQ && (
         <div className="fixed left-1/2 top-24 z-30 w-[min(720px,90vw)] -translate-x-1/2 rounded-2xl bg-white/95 p-6 shadow-2xl">
           <div className="mb-1 text-xs font-bold uppercase tracking-wider text-brand-600">{t.room.question}</div>
           <div className="text-xl font-semibold leading-snug text-ink">{question}</div>
+        </div>
+      )}
+
+      {/* Bilet savollari — kompyuter: o'ng panel */}
+      {phase === "exam" && hasQ && (
+        <aside className="fixed inset-y-0 right-0 z-20 hidden w-[400px] flex-col border-l border-slate-200 bg-white pb-[318px] lg:flex">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-brand-600">{t.room.questions}</div>
+              <div className="mt-0.5 text-sm text-ink-muted">{session.subject}</div>
+            </div>
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-brand-600 px-3.5 py-1.5 text-sm font-extrabold text-white">{ticketLabel}</span>
+          </div>
+          {/* pastki qism (o'z videosi + ko'rsatkichlar) uchun joy aside padding'ida — ro'yxat ular ostiga kirmaydi */}
+          <ol className="flex-1 space-y-3 overflow-y-auto px-5 py-5">
+            {ticketQs.map((q, i) => (
+              <QuestionItem key={i} n={i + 1} text={q} active={activeQ === i} />
+            ))}
+          </ol>
+        </aside>
+      )}
+
+      {/* Bilet savollari — telefon: pastki panel */}
+      {phase === "exam" && hasQ && (
+        <div className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl bg-white shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.35)] lg:hidden">
+          <button type="button" onClick={() => setSheetOpen((v) => !v)} className="flex w-full items-start gap-3 px-4 pb-3 pt-2 text-left">
+            <span className="mx-auto mb-1 block h-1.5 w-10 rounded-full bg-slate-200" aria-hidden />
+          </button>
+          <div className="-mt-2 px-4 pb-4">
+            <button type="button" onClick={() => setSheetOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 text-left">
+              <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
+                {activeQ !== null ? `${t.room.current} · ${activeQ + 1}/${ticketQs.length}` : t.room.questions}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-extrabold text-white">{ticketLabel}</span>
+                <span className={clsx("grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-ink-soft transition", sheetOpen && "rotate-180")}>
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 15l6-6 6 6" /></svg>
+                </span>
+              </span>
+            </button>
+            {sheetOpen ? (
+              <ol className="mt-3 max-h-[55vh] space-y-2.5 overflow-y-auto pb-1">
+                {ticketQs.map((q, i) => (
+                  <QuestionItem key={i} n={i + 1} text={q} active={activeQ === i} compact />
+                ))}
+              </ol>
+            ) : (
+              <button type="button" onClick={() => setSheetOpen(true)} className="mt-2 block w-full text-left">
+                <span className="line-clamp-3 text-[15px] font-semibold leading-snug text-ink">
+                  {activeQ !== null ? `${activeQ + 1}. ${ticketQs[activeQ]}` : `1. ${ticketQs[0]}`}
+                </span>
+                <span className="mt-1 block text-xs font-semibold text-brand-600">{t.room.showAll} ({ticketQs.length})</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -422,8 +485,15 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
         className={clsx(
           "overflow-hidden bg-slate-900 transition-all",
           phase === "exam"
-            ? clsx("fixed bottom-5 right-5 z-20 aspect-video w-[340px] rounded-2xl border-4 shadow-2xl", level === "critical" ? "border-red-500" : level === "warn" ? "border-amber-400" : "border-emerald-400/70")
-            : "relative mx-auto mt-8 aspect-video w-[min(720px,92vw)] rounded-3xl shadow-card",
+            ? clsx(
+                "fixed z-20 rounded-2xl border-4 shadow-2xl",
+                // telefon: kichik oyna o'ng yuqorida; kompyuter: pastki o'ng burchak (bilet bo'lsa — panel ichida)
+                // ogohlantirish banneri (yuqorida) bilan to'qnashmasin
+                "right-3 top-[112px] aspect-[3/4] w-28 sm:aspect-video sm:w-56",
+                hasQ ? "lg:bottom-[104px] lg:right-[30px] lg:top-auto lg:w-[340px]" : "lg:bottom-5 lg:right-5 lg:top-auto lg:w-[340px]",
+                level === "critical" ? "border-red-500" : level === "warn" ? "border-amber-400" : "border-emerald-400/70",
+              )
+            : "relative mx-auto mt-6 aspect-video w-[min(720px,92vw)] rounded-3xl shadow-card sm:mt-8",
         )}
       >
         <video ref={videoRef} muted playsInline autoPlay className="mirror h-full w-full object-cover" />
@@ -438,7 +508,20 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
       </div>
 
       {/* Mikrofon / kamera ko'rsatkichlari (o'chirib bo'lmaydi) */}
-      <div className={clsx("z-20 flex items-center gap-4", phase === "exam" ? "fixed bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/70 px-5 py-3 backdrop-blur" : "mx-auto mt-5 w-fit")}>
+      <div
+        className={clsx(
+          "z-20 flex items-center gap-3 sm:gap-4",
+          phase === "exam"
+            ? clsx(
+                "fixed rounded-full bg-slate-900/70 px-3 py-2 backdrop-blur sm:px-5 sm:py-3",
+                // bilet bo'lsa telefonda pastki panel bilan to'qnashmasin — chap yuqorida
+                hasQ
+                  ? "left-3 top-[112px] lg:bottom-5 lg:left-auto lg:right-[200px] lg:top-auto lg:translate-x-1/2"
+                  : "bottom-6 left-1/2 -translate-x-1/2",
+              )
+            : "mx-auto mt-5 w-fit",
+        )}
+      >
         <Indicator ok={micOk} icon={Icon.mic("h-6 w-6")} label={micOk ? t.live.micOn : t.room.micLost} />
         <Indicator ok={camOk} icon={Icon.cam("h-6 w-6")} label={camOk ? t.live.camOn : t.room.cameraLost} />
         {!micOk && <Button size="sm" variant="danger" onClick={reconnectMic}>{t.room.reconnectMic}</Button>}
@@ -453,6 +536,19 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
           </div>
           <p className="text-ink-soft">{t.room.waitingText}</p>
           <p className="mt-2 text-sm text-ink-muted">{session.subject} · {session.teacher.full_name}</p>
+          {hasQ && (
+            <div className="mt-6 rounded-3xl border border-brand-200 bg-white p-5 text-left shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-brand-700">{t.room.yourTicket}</span>
+                <span className="rounded-full bg-brand-600 px-3 py-1 text-sm font-extrabold text-white">{ticketLabel}</span>
+              </div>
+              <ol className="mt-4 space-y-2.5">
+                {ticketQs.map((q, i) => (
+                  <QuestionItem key={i} n={i + 1} text={q} active={false} compact />
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
       )}
 
@@ -475,11 +571,36 @@ function fullscreenSupported(): boolean {
   return typeof document !== "undefined" && !!document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === "function";
 }
 
+function QuestionItem({ n, text, active, compact }: { n: number; text: string; active: boolean; compact?: boolean }) {
+  return (
+    <li
+      className={clsx(
+        "flex gap-3 rounded-2xl border transition-colors",
+        compact ? "p-3" : "p-4",
+        active ? "border-brand-400 bg-brand-50 ring-2 ring-brand-200" : "border-slate-200 bg-white",
+      )}
+    >
+      <span
+        className={clsx(
+          "grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold",
+          active ? "bg-brand-600 text-white" : "bg-slate-100 text-ink-soft",
+        )}
+      >
+        {n}
+      </span>
+      <span className="min-w-0">
+        {active && <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-brand-600">{t.room.current}</span>}
+        <span className={clsx("block leading-relaxed text-ink", compact ? "text-[14px]" : "text-[15px]", active && "font-semibold")}>{text}</span>
+      </span>
+    </li>
+  );
+}
+
 function Indicator({ ok, icon, label }: { ok: boolean; icon: React.ReactNode; label: string }) {
   return (
     <span
       title={label}
-      className={clsx("flex h-14 w-14 items-center justify-center rounded-full ring-2", ok ? "bg-slate-700/80 text-white ring-white/10" : "bg-red-600 text-white ring-red-300")}
+      className={clsx("flex h-11 w-11 items-center justify-center rounded-full ring-2 sm:h-14 sm:w-14", ok ? "bg-slate-700/80 text-white ring-white/10" : "bg-red-600 text-white ring-red-300")}
     >
       {icon}
     </span>

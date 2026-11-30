@@ -255,6 +255,11 @@ export function SessionTable({
                 {showTeacher && <td className="px-4 py-4 text-ink-soft">{s.teacher.full_name}</td>}
                 <td className="max-w-[240px] px-4 py-4 font-medium text-ink-soft">
                   <span className="line-clamp-2">{s.subject}</span>
+                  {s.ticket && (
+                    <span className="mt-1 inline-flex rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-inset ring-brand-200">
+                      {s.ticket.reserve ? t.ticket.reserveN(s.ticket.number) : t.ticket.ticketN(s.ticket.number)}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-4">{live ? <StageBadge s={s} /> : <span className="text-ink-muted">—</span>}</td>
                 <td className="px-4 py-4">

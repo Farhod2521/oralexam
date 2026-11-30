@@ -54,6 +54,16 @@ export interface ExamSession {
   grade_score: number | null;
   grade_scale_max: number | null;
   decision: Decision | null;
+  ticket: Ticket | null;
+  ticket_required: boolean;
+}
+
+export interface Ticket {
+  id: string;
+  number: number;
+  reserve: boolean;
+  group: string | null;
+  questions: string[];
 }
 
 export interface Question {

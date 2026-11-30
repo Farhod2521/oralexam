@@ -1,4 +1,7 @@
 # Maxfiy sozlamalar — hech qachon GitHub'ga yuklanmaydi
+# Imtihon savollari / ro'yxatlar (Word, Excel) — repo ochiq, yuklanmasin
+*.docx
+*.xlsx
 .env
 .env.*
 !.env.example

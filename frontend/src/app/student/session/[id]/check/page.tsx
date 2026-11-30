@@ -353,7 +353,7 @@ export default function CheckPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F9FC]">
-      <StudentStepper current={1} />
+      <StudentStepper current={2} />
       <main className="mx-auto max-w-2xl px-4 pb-10 pt-4 sm:px-6 sm:pt-6">
         {/* Bosqichlar */}
         <ol className="mb-4 grid grid-cols-4 gap-1.5 rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-slate-200/70">

@@ -70,6 +70,7 @@ function Countdown({ ms }: { ms: number }) {
 
 function Steps({ s }: { s: ExamSession }) {
   const items = [
+    ...(s.ticket_required ? [{ label: t.steps.ticket, done: !!s.ticket }] : []),
     { label: t.steps.consent, done: s.consent_done },
     { label: t.steps.check, done: s.precheck_done },
     { label: t.steps.calibrate, done: s.calibration_done },
@@ -77,7 +78,7 @@ function Steps({ s }: { s: ExamSession }) {
   ];
   const current = items.findIndex((x) => !x.done);
   return (
-    <ol className="grid grid-cols-4 gap-2">
+    <ol className={clsx("grid gap-1 sm:gap-2", items.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
       {items.map((x, i) => (
         <li key={x.label} className="flex flex-col items-center text-center">
           <div className="flex w-full items-center">
@@ -96,7 +97,7 @@ function Steps({ s }: { s: ExamSession }) {
             </span>
             <span className={clsx("h-0.5 flex-1 rounded", i === items.length - 1 ? "opacity-0" : x.done ? "bg-brand-400" : "bg-slate-200")} />
           </div>
-          <span className={clsx("mt-2 text-xs font-semibold sm:text-sm", x.done ? "text-brand-700" : i === current ? "text-ink" : "text-ink-muted")}>
+          <span className={clsx("mt-2 text-[11px] font-semibold sm:text-sm", x.done ? "text-brand-700" : i === current ? "text-ink" : "text-ink-muted")}>
             {x.label}
           </span>
         </li>
@@ -169,6 +170,12 @@ function NextSessionCard({ s, now }: { s: ExamSession; now: number }) {
             <I.clock className="h-[18px] w-[18px] text-brand-600" />
             {t.student.duration(s.duration_min)}
           </span>
+          {s.ticket && (
+            <span className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 font-bold text-brand-700 ring-1 ring-brand-200">
+              <I.book className="h-[18px] w-[18px]" />
+              {s.ticket.reserve ? t.ticket.reserveN(s.ticket.number) : t.ticket.ticketN(s.ticket.number)}
+            </span>
+          )}
         </div>
 
         <div className="mt-6 rounded-2xl bg-gradient-to-br from-brand-50/80 to-cyan-50/60 p-5 ring-1 ring-brand-100/70">
