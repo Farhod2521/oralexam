@@ -105,8 +105,8 @@ async def world():
 
 
 async def login(client: AsyncClient, who: str, password: str = PW) -> dict:
-    """who — test foydalanuvchisi nomi ("t1") yoki telefon raqam."""
-    r = await client.post("/api/v1/auth/login", json={"phone": PHONES.get(who, who), "password": password})
+    """who — login ("t1") yoki telefon raqam."""
+    r = await client.post("/api/v1/auth/login", json={"username": who, "password": password})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 

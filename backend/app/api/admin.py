@@ -203,7 +203,10 @@ async def _unique_username(db: AsyncSession, base: str, taken: set[str]) -> str:
         cand = f"{base}{i}"
 
 
-def _phone_or_400(raw: str) -> str:
+def _phone_or_400(raw: str | None) -> str | None:
+    """Telefon ixtiyoriy: bo'sh bo'lsa None, noto'g'ri bo'lsa 400."""
+    if not raw or not raw.strip():
+        return None
     phone = normalize_phone(raw)
     if not phone:
         raise bad_request("Telefon raqam noto'g'ri. Masalan: +998 90 123 45 67", "invalid_phone")
@@ -224,7 +227,15 @@ def _cred_row(u: User, password: str, group=_UNSET) -> dict:
     """Parollar paketi qatori. Yangi (hali flush qilinmagan) foydalanuvchi uchun guruh nomini bering."""
     if group is _UNSET:
         group = u.group.name if u.group else None
-    return {"full_name": u.full_name, "role": u.role.value, "group": group, "phone": u.phone or "", "password": password}
+    return {"full_name": u.full_name, "role": u.role.value, "group": group, "username": u.username,
+            "phone": u.phone or "", "password": password}
+
+
+async def _username_taken(db: AsyncSession, username: str, exclude_id: uuid.UUID | None = None) -> bool:
+    stmt = select(User.id).where(func.lower(User.username) == username.lower())
+    if exclude_id:
+        stmt = stmt.where(User.id != exclude_id)
+    return (await db.execute(stmt)).scalar_one_or_none() is not None
 
 
 async def _force_change(db: AsyncSession) -> bool:
@@ -234,9 +245,14 @@ async def _force_change(db: AsyncSession) -> bool:
 @router.post("/users", response_model=CredentialsOut)
 async def create_user(body: UserCreate, request: Request, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
     phone = _phone_or_400(body.phone)
-    if await _phone_taken(db, phone):
+    if phone and await _phone_taken(db, phone):
         raise conflict("Bu telefon raqam bilan foydalanuvchi allaqachon bor", "phone_taken")
-    username = await _unique_username(db, excel_io.slug_username(body.full_name), set())
+    if body.username:
+        if await _username_taken(db, body.username):
+            raise conflict("Bu login band", "username_taken")
+        username = body.username
+    else:
+        username = await _unique_username(db, excel_io.slug_username(body.full_name), set())
     password = body.password or generate_password()
     u = User(
         role=body.role, username=username, phone=phone, full_name=body.full_name.strip(), group_id=body.group_id,
@@ -246,7 +262,7 @@ async def create_user(body: UserCreate, request: Request, admin: User = Depends(
     db.add(u)
     await db.flush()
     await audit(db, "user_created", actor_id=admin.id, entity_type="user", entity_id=u.id,
-                data={"phone": phone, "role": body.role.value}, ip=client_ip(request))
+                data={"username": username, "role": body.role.value}, ip=client_ip(request))
     await db.commit()
     await db.refresh(u)
     row = _cred_row(u, password)
@@ -260,9 +276,13 @@ async def update_user(user_id: uuid.UUID, body: UserUpdate, request: Request, ad
         raise not_found("Foydalanuvchi")
     if body.full_name:
         u.full_name = body.full_name.strip()
+    if body.username and body.username != u.username:
+        if await _username_taken(db, body.username, exclude_id=u.id):
+            raise conflict("Bu login band", "username_taken")
+        u.username = body.username
     if body.phone is not None:
         phone = _phone_or_400(body.phone)
-        if await _phone_taken(db, phone, exclude_id=u.id):
+        if phone and await _phone_taken(db, phone, exclude_id=u.id):
             raise conflict("Bu telefon raqam bilan foydalanuvchi allaqachon bor", "phone_taken")
         u.phone = phone
     if body.clear_group:
@@ -386,11 +406,19 @@ async def import_users(
     rows_out: list[dict] = []
     for r in parsed:
         phone = r["phone"]
-        if phone in phones_seen or await _phone_taken(db, phone):
+        if phone and (phone in phones_seen or await _phone_taken(db, phone)):
             errors.append(f"{r['row']}-qator: {phone} raqami bilan foydalanuvchi allaqachon bor")
             continue
-        phones_seen.add(phone)
-        username = await _unique_username(db, excel_io.slug_username(r["full_name"]), taken)
+        if r["username"]:
+            if r["username"].lower() in taken or await _username_taken(db, r["username"]):
+                errors.append(f"{r['row']}-qator: '{r['username']}' login band")
+                continue
+            username = r["username"]
+            taken.add(username.lower())
+        else:
+            username = await _unique_username(db, excel_io.slug_username(r["full_name"]), taken)
+        if phone:
+            phones_seen.add(phone)
         group = await _group_by_name(db, r["group"], group_cache)
         pw = generate_password()
         u = User(
@@ -509,7 +537,7 @@ async def _results_rows(db: AsyncSession, date_from, date_to, teacher_id, group_
             result = "O'tdi" if passed else "O'tmadi"
         rows.append({
             "session_id": str(s.id),
-            "student": s.student.full_name, "phone": s.student.phone or "",
+            "student": s.student.full_name, "username": s.student.username,
             "group": s.student.group.name if s.student.group else "",
             "teacher": s.teacher.full_name, "subject": s.subject,
             "scheduled_at": s.scheduled_at,

@@ -7,7 +7,6 @@ import { api, errMsg, fetcher } from "@/lib/api";
 import { isoToLocalInput, localInputToIso } from "@/lib/time";
 import type { ExamSession, User, UserBrief } from "@/lib/types";
 import { Button, ErrorBox, Field, Input, Modal, Select, Textarea, Toggle, useToast } from "./ui";
-import { formatPhone } from "@/lib/phone";
 
 /** Yangi suhbat yaratish (o'qituvchi yoki admin). */
 export function NewSessionModal({ open, onClose, onCreated, asAdmin }: { open: boolean; onClose: () => void; onCreated: () => void; asAdmin?: boolean }) {
@@ -26,7 +25,7 @@ export function NewSessionModal({ open, onClose, onCreated, asAdmin }: { open: b
   const [error, setError] = useState("");
 
   const filtered = useMemo(
-    () => (students || []).filter((s) => !q || `${s.full_name} ${s.phone || ""} ${formatPhone(s.phone)} ${s.group?.name || ""}`.toLowerCase().includes(q.toLowerCase())),
+    () => (students || []).filter((s) => !q || `${s.full_name} ${s.username} ${s.group?.name || ""}`.toLowerCase().includes(q.toLowerCase())),
     [students, q],
   );
 
@@ -80,7 +79,7 @@ export function NewSessionModal({ open, onClose, onCreated, asAdmin }: { open: b
           <Select size={7} value={studentId} onChange={(e) => setStudentId(e.target.value)} className="h-auto">
             {filtered.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.full_name} {s.group ? `(${s.group.name})` : ""} {s.phone ? `— ${formatPhone(s.phone)}` : ""}
+                {s.full_name} {s.group ? `(${s.group.name})` : ""} — {s.username}
               </option>
             ))}
           </Select>

@@ -4,7 +4,6 @@ import { t } from "@/i18n/uz";
 import { downloadFile } from "@/lib/api";
 import type { Credentials } from "@/lib/types";
 import { Button, Modal, useToast } from "./ui";
-import { formatPhone } from "@/lib/phone";
 
 /** Yangi/tiklangan vaqtinchalik parollar — faqat bir marta ko'rinadi. */
 export function CredentialsModal({ data, onClose }: { data: Credentials | null; onClose: () => void }) {
@@ -51,17 +50,17 @@ export function CredentialsModal({ data, onClose }: { data: Credentials | null; 
               <th>{t.admin.fullName}</th>
               <th>{t.admin.role}</th>
               <th>{t.admin.group}</th>
-              <th>{t.admin.phone}</th>
+              <th>{t.admin.username}</th>
               <th>Parol</th>
             </tr>
           </thead>
           <tbody>
             {data.credentials.map((c) => (
-              <tr key={c.phone}>
+              <tr key={c.username}>
                 <td className="font-medium text-ink">{c.full_name}</td>
                 <td>{t.roles[c.role]}</td>
                 <td>{c.group || "—"}</td>
-                <td className="whitespace-nowrap font-mono">{formatPhone(c.phone)}</td>
+                <td className="whitespace-nowrap font-mono">{c.username}</td>
                 <td className="font-mono font-bold text-ink">{c.password}</td>
               </tr>
             ))}

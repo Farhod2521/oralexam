@@ -13,7 +13,8 @@ class ORM(BaseModel):
 
 # ---------- Auth ----------
 class LoginIn(BaseModel):
-    phone: str = Field(min_length=1, max_length=32)
+    # Login (asosiy). Telefon raqami kiritilgan foydalanuvchi telefon bilan ham kira oladi.
+    username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -215,14 +216,17 @@ class RecordingOut(BaseModel):
 class UserCreate(BaseModel):
     role: Role
     full_name: str = Field(min_length=2, max_length=200)
-    phone: str = Field(min_length=1, max_length=32)
+    username: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._-]{3,64}$")
+    phone: str | None = Field(default=None, max_length=32)
     group_id: uuid.UUID | None = None
     password: str | None = Field(default=None, min_length=6, max_length=128)
 
 
 class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=200)
-    phone: str | None = Field(default=None, min_length=1, max_length=32)
+    username: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._-]{3,64}$")
+    # "" — telefonni o'chirish
+    phone: str | None = Field(default=None, max_length=32)
     group_id: uuid.UUID | None = None
     clear_group: bool = False
     is_active: bool | None = None

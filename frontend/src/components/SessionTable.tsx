@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { t } from "@/i18n/uz";
 import { api, errMsg } from "@/lib/api";
-import { formatPhone } from "@/lib/phone";
 import { fmtDateTime } from "@/lib/time";
 import type { ExamSession } from "@/lib/types";
 import { Dropdown, MenuItem } from "./Dropdown";
@@ -247,7 +246,7 @@ export function SessionTable({
                             {s.student.group.name}
                           </>
                         ) : (
-                          formatPhone(s.student.phone)
+                          s.student.username
                         )}
                       </div>
                     </div>

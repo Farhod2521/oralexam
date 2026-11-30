@@ -6,7 +6,6 @@ import { ErrorBox, Icon, Logo, Spinner } from "@/components/ui";
 import { t } from "@/i18n/uz";
 import { errMsg } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
-import { maskUzLocal, uzLocalDigits } from "@/lib/phone";
 
 // Illyustratsiyani almashtirish uchun shu faylni almashtiring:
 const ILLUSTRATION = "/illustrations/login-hero.webp";
@@ -84,8 +83,7 @@ function Backdrop() {
 export default function LoginPage() {
   const { login, user, loading } = useAuth();
   const router = useRouter();
-  // Faqat 9 ta milliy raqam saqlanadi; +998 prefiksi doimiy
-  const [phoneDigits, setPhoneDigits] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [remember, setRemember] = useState(false);
@@ -100,13 +98,9 @@ export default function LoginPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (phoneDigits.length !== 9) {
-      setError(t.login.phoneIncomplete);
-      return;
-    }
     setBusy(true);
     try {
-      const u = await login(`+998${phoneDigits}`, password, remember);
+      const u = await login(username.trim(), password, remember);
       router.replace(u.must_change_password ? "/change-password" : homeFor(u.role));
     } catch (err) {
       setError(errMsg(err));
@@ -173,23 +167,18 @@ export default function LoginPage() {
 
             <form onSubmit={submit} className="mt-9 space-y-5">
               <div className={field}>
-                <span className="text-slate-500">
-                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-                    <path d="M6.6 3.5h2.6l1.5 4-2 1.3a11 11 0 006.5 6.5l1.3-2 4 1.5v2.6a2 2 0 01-2.2 2A16.5 16.5 0 014.6 5.7a2 2 0 012-2.2z" />
-                  </svg>
-                </span>
-                <span className="select-none text-base font-medium text-ink">+998</span>
-                <span className="h-6 w-px bg-slate-200" aria-hidden />
+                <span className="text-slate-500">{Icon.user("h-6 w-6")}</span>
                 <input
                   autoFocus
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  className="h-full min-w-0 flex-1 bg-transparent text-base tracking-wide text-ink outline-none placeholder:tracking-normal placeholder:text-slate-400"
-                  placeholder={t.login.phonePlaceholder}
-                  aria-label={t.login.phone}
-                  value={maskUzLocal(phoneDigits)}
-                  onChange={(e) => setPhoneDigits(uzLocalDigits(e.target.value))}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-400"
+                  placeholder={t.login.username}
+                  aria-label={t.login.username}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   required
                 />
               </div>

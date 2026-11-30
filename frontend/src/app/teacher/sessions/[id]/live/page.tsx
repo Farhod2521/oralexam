@@ -16,7 +16,6 @@ import { deviceId } from "@/lib/device";
 import { AUDIO_CAPTURE, TOPIC_PROCTOR, TOPIC_TEACHER, decode, publish, roomOptions, type ProctorMsg } from "@/lib/live";
 import { fmtOffset, serverNow, syncTime } from "@/lib/time";
 import type { EventRow, ExamSession, LiveKitToken, Question, ReviewData } from "@/lib/types";
-import { formatPhone } from "@/lib/phone";
 
 export default function TeacherLivePage() {
   const { id } = useParams<{ id: string }>();
@@ -274,7 +273,7 @@ function LiveInner({ session, refresh, observer }: { session: ExamSession; refre
         <div className="mx-2 h-8 w-px bg-slate-200" />
         <div>
           <div className="font-bold text-ink">{session.student.full_name}</div>
-          <div className="text-xs text-ink-muted">{session.subject} · {session.student.group?.name || formatPhone(session.student.phone)}</div>
+          <div className="text-xs text-ink-muted">{session.subject} · {session.student.group?.name || session.student.username}</div>
         </div>
         <StatusBadge status={status} />
         {observer && <Badge color="purple">{t.live.observer}</Badge>}

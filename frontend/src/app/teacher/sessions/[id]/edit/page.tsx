@@ -10,7 +10,6 @@ import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { isoToLocalInput, localInputToIso } from "@/lib/time";
 import type { ExamSession, Question } from "@/lib/types";
-import { formatPhone } from "@/lib/phone";
 
 const OVERRIDABLE = ["look_side_ms", "look_down_ms", "look_up_ms", "no_face_ms", "face_out_ms", "frequent_glance_count", "phone_confidence", "cooldown_s", "yaw_limit_deg", "pitch_down_limit_deg"];
 
@@ -74,7 +73,7 @@ export default function EditSessionPage() {
 
   return (
     <AppShell>
-      <PageTitle title={t.teacher.editTitle} sub={[s.student.full_name, s.student.group?.name, formatPhone(s.student.phone)].filter(Boolean).join(" · ")} />
+      <PageTitle title={t.teacher.editTitle} sub={[s.student.full_name, s.student.group?.name, s.student.username].filter(Boolean).join(" · ")} />
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <Card>
           <CardHeader title={t.teacher.questions} />

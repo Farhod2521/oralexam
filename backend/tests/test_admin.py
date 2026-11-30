@@ -9,7 +9,7 @@ from app.services.excel_io import slug_username
 def _xlsx(rows):
     wb = Workbook()
     ws = wb.active
-    ws.append(["F.I.Sh.", "Rol", "Guruh", "Telefon"])
+    ws.append(["F.I.Sh.", "Rol", "Guruh", "Login", "Telefon"])
     for r in rows:
         ws.append(r)
     buf = io.BytesIO()
@@ -26,12 +26,12 @@ def test_slug():
 @pytest.mark.asyncio
 async def test_create_user_temp_password(client, world, login_as):
     h = await login_as("admin")
-    r = await client.post("/api/v1/admin/users", headers=h, json={"role": "student", "full_name": "Yangi O'quvchi", "phone": "+998 93 555 44 33"})
+    r = await client.post("/api/v1/admin/users", headers=h, json={"role": "student", "full_name": "Yangi O'quvchi"})
     assert r.status_code == 200, r.text
     cred = r.json()["credentials"][0]
-    assert cred["phone"] == "+998935554433"
+    assert cred["username"] == "yangi.o" and cred["phone"] == ""
     # vaqtinchalik parol bilan kirganda parolni almashtirish majburiy
-    r = await client.post("/api/v1/auth/login", json={"phone": cred["phone"], "password": cred["password"]})
+    r = await client.post("/api/v1/auth/login", json={"username": cred["username"], "password": cred["password"]})
     assert r.json()["user"]["must_change_password"] is True
     # excel va pdf yuklab olish
     batch = (await client.post(f"/api/v1/admin/users/{r.json()['user']['id']}/reset-password", headers=h)).json()["batch_id"]
@@ -46,9 +46,9 @@ async def test_force_change_setting_off(client, world, login_as):
     h = await login_as("admin")
     r = await client.put("/api/v1/admin/settings/security", headers=h, json={"force_password_change": False})
     assert r.status_code == 200
-    r = await client.post("/api/v1/admin/users", headers=h, json={"role": "teacher", "full_name": "Ustoz Test", "phone": "911234567"})
+    r = await client.post("/api/v1/admin/users", headers=h, json={"role": "teacher", "full_name": "Ustoz Test", "username": "ustoz"})
     cred = r.json()["credentials"][0]
-    r = await client.post("/api/v1/auth/login", json={"phone": cred["phone"], "password": cred["password"]})
+    r = await client.post("/api/v1/auth/login", json={"username": cred["username"], "password": cred["password"]})
     assert r.json()["user"]["must_change_password"] is False
 
 
@@ -56,42 +56,50 @@ async def test_force_change_setting_off(client, world, login_as):
 async def test_import_users(client, world, login_as):
     h = await login_as("admin")
     data = _xlsx([
-        ["Aliyev Vali", "student", "11-B", "+998 90 700 00 01"],
-        ["Aliyev Vali", "o'quvchi", "11-B", 998907000002],
-        ["Karimova Nodira", "teacher", "", "90 700 00 03"],
-        ["", "student", "", ""],
-        ["Xato Rol", "director", "", "+998907000004"],
-        ["Raqamsiz", "student", "", ""],
-        ["Xato raqam", "student", "", "12345"],
-        ["Takror", "student", "", "+998907000001"],
-        ["Band raqam", "student", "", "+998902222201"],
+        ["Aliyev Vali", "student", "11-B", "", ""],
+        ["Aliyev Vali", "o'quvchi", "11-B", "", 998907000002],
+        ["Karimova Nodira", "teacher", "", "nkarimova", "90 700 00 03"],
+        ["", "student", "", "", ""],
+        ["Xato Rol", "director", "", "", ""],
+        ["Xato login", "student", "", "a b", ""],
+        ["Xato raqam", "student", "", "", "12345"],
+        ["Band login", "student", "", "ADMIN", ""],
+        ["Band raqam", "student", "", "", "+998902222201"],
     ])
     r = await client.post("/api/v1/admin/users/import", headers=h,
                           files={"file": ("u.xlsx", data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["created"] == 3
-    phones = sorted(c["phone"] for c in body["credentials"])
-    assert phones == ["+998907000001", "+998907000002", "+998907000003"]
+    names = sorted(c["username"] for c in body["credentials"])
+    assert names == ["aliyev.v", "aliyev.v2", "nkarimova"]
+    assert sorted(c["phone"] for c in body["credentials"]) == ["", "+998907000002", "+998907000003"]
     assert len(body["errors"]) == 6
 
 
 @pytest.mark.asyncio
-async def test_create_user_phone_validation(client, world, login_as):
+async def test_create_user_login_and_phone(client, world, login_as):
     h = await login_as("admin")
     r = await client.post("/api/v1/admin/users", headers=h, json={"role": "student", "full_name": "Xato", "phone": "123"})
     assert r.status_code == 400 and r.json()["code"] == "invalid_phone"
     r = await client.post("/api/v1/admin/users", headers=h,
                           json={"role": "student", "full_name": "Band", "phone": "+998 90 222 22 01"})
     assert r.status_code == 409 and r.json()["code"] == "phone_taken"
-    # raqamni tahrirlash va yangi raqam bilan kirish
+    r = await client.post("/api/v1/admin/users", headers=h, json={"role": "student", "full_name": "Band", "username": "ADMIN"})
+    assert r.status_code == 409 and r.json()["code"] == "username_taken"
+    # login va telefonni tahrirlash
     sid = str(world["s2"].id)
-    r = await client.patch(f"/api/v1/admin/users/{sid}", headers=h, json={"phone": "+998 99 888 77 66"})
-    assert r.status_code == 200 and r.json()["phone"] == "+998998887766"
-    r = await client.patch(f"/api/v1/admin/users/{sid}", headers=h, json={"phone": "+998902222201"})
+    r = await client.patch(f"/api/v1/admin/users/{sid}", headers=h, json={"username": "student-two", "phone": "+998 99 888 77 66"})
+    assert r.status_code == 200 and r.json()["username"] == "student-two" and r.json()["phone"] == "+998998887766"
+    r = await client.patch(f"/api/v1/admin/users/{sid}", headers=h, json={"username": "Admin"})
     assert r.status_code == 409
-    r = await client.post("/api/v1/auth/login", json={"phone": "99 888 77 66", "password": "secret123"})
+    r = await client.post("/api/v1/auth/login", json={"username": "student-two", "password": "secret123"})
     assert r.status_code == 200
+    r = await client.post("/api/v1/auth/login", json={"username": "99 888 77 66", "password": "secret123"})
+    assert r.status_code == 200
+    # telefonni o'chirish
+    r = await client.patch(f"/api/v1/admin/users/{sid}", headers=h, json={"phone": ""})
+    assert r.status_code == 200 and r.json()["phone"] is None
 
 
 @pytest.mark.asyncio

@@ -2,7 +2,7 @@ import uuid
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -59,14 +59,21 @@ async def _issue(db: AsyncSession, user: User, request: Request, resp: Response)
 @router.post("/login", response_model=TokenOut)
 async def login(body: LoginIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     ip = client_ip(request)
-    phone = normalize_phone(body.phone)
-    rate_key = phone or body.phone.strip()[:32]
+    login_raw = body.username.strip()
+    rate_key = login_raw.lower()[:64]
     await check_login_rate(ip, rate_key)
-    user = (await db.execute(select(User).where(User.phone == phone))).scalar_one_or_none() if phone else None
+    user = (
+        await db.execute(select(User).where(func.lower(User.username) == login_raw.lower()))
+    ).scalar_one_or_none()
+    if not user:
+        # Telefon raqami kiritilgan foydalanuvchilar uchun: login o'rniga telefon ham qabul qilinadi
+        phone = normalize_phone(login_raw)
+        if phone:
+            user = (await db.execute(select(User).where(User.phone == phone))).scalar_one_or_none()
     if not user or not verify_password(body.password, user.password_hash):
-        await audit(db, "login_failed", data={"phone": rate_key}, ip=ip)
+        await audit(db, "login_failed", data={"username": rate_key}, ip=ip)
         await db.commit()
-        raise AppError(401, "invalid_credentials", "Telefon raqam yoki parol noto'g'ri")
+        raise AppError(401, "invalid_credentials", "Login yoki parol noto'g'ri")
     if not user.is_active:
         raise AppError(403, "user_blocked", "Akkauntingiz bloklangan. Administratorga murojaat qiling.")
     await reset_login_rate(rate_key)

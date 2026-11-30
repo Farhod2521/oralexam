@@ -13,7 +13,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 from app.models import ExamSession
-from app.utils import as_utc, format_phone
+from app.utils import as_utc
 
 STATUS_UZ = {
     "scheduled": "Rejalashtirilgan", "waiting": "Kutilmoqda", "in_progress": "Jarayonda",
@@ -21,7 +21,7 @@ STATUS_UZ = {
 }
 DECISION_UZ = {"accepted": "Qabul qilindi", "suspicious": "Shubhali", "rejected": "Bekor qilindi"}
 
-COLUMNS = ["№", "Vaqti", "O'quvchi", "Guruh", "Telefon", "Fan / mavzu", "Holat", "Shubha balli", "Ball", "Qaror"]
+COLUMNS = ["№", "Vaqti", "O'quvchi", "Guruh", "Login", "Fan / mavzu", "Holat", "Shubha balli", "Ball", "Qaror"]
 BRAND = "0E9484"
 
 
@@ -37,7 +37,7 @@ def rows_for(sessions: list[ExamSession], tz_offset_min: int) -> list[list[str]]
             local.strftime("%d.%m.%Y %H:%M"),
             s.student.full_name,
             s.student.group.name if s.student.group else "",
-            format_phone(s.student.phone),
+            s.student.username,
             s.subject,
             STATUS_UZ.get(s.status.value, s.status.value),
             f"{s.suspicion_score:.0f}" if show_score else "",

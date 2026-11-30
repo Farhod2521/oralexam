@@ -136,7 +136,7 @@ export interface LiveKitToken {
 
 export interface Credentials {
   batch_id: string;
-  credentials: { full_name: string; role: Role; group: string | null; phone: string; password: string }[];
+  credentials: { full_name: string; role: Role; group: string | null; username: string; phone: string; password: string }[];
   errors: string[];
   created: number;
 }

@@ -90,6 +90,7 @@ export default function UsersPage() {
                 <thead>
                   <tr>
                     <th>{t.admin.fullName}</th>
+                    <th>{t.admin.username}</th>
                     <th>{t.admin.phone}</th>
                     <th>{t.admin.role}</th>
                     <th>{t.admin.group}</th>
@@ -102,9 +103,8 @@ export default function UsersPage() {
                   {data.items.map((u) => (
                     <tr key={u.id}>
                       <td className="font-medium text-ink">{u.full_name}</td>
-                      <td className="whitespace-nowrap font-mono">
-                        {u.phone ? formatPhone(u.phone) : <Badge color="yellow">{t.admin.noPhone}</Badge>}
-                      </td>
+                      <td className="font-mono font-semibold text-ink">{u.username}</td>
+                      <td className="whitespace-nowrap font-mono">{u.phone ? formatPhone(u.phone) : "—"}</td>
                       <td><Badge color={u.role === "admin" ? "purple" : u.role === "teacher" ? "blue" : "slate"}>{t.roles[u.role]}</Badge></td>
                       <td>{u.group?.name || "—"}</td>
                       <td className="whitespace-nowrap">{fmtDateTime(u.last_login_at)}</td>
@@ -212,6 +212,7 @@ function GroupsPanel({ groups, onChanged }: { groups: Group[]; onChanged: () => 
 function UserModal({ open, groups, onClose, onDone }: { open: boolean; groups: Group[]; onClose: () => void; onDone: (c: Credentials) => void }) {
   const [role, setRole] = useState<Role>("student");
   const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
   const [groupId, setGroupId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -220,10 +221,11 @@ function UserModal({ open, groups, onClose, onDone }: { open: boolean; groups: G
     setBusy(true);
     setError("");
     try {
-      const c = await api<Credentials>("/admin/users", { body: { role, full_name: fullName, phone, group_id: groupId || null } });
+      const c = await api<Credentials>("/admin/users", { body: { role, full_name: fullName, username: username.trim() || null, phone: phone.trim() || null, group_id: groupId || null } });
       onDone(c);
       onClose();
       setFullName("");
+      setUsername("");
       setPhone("");
     } catch (e) {
       setError(errMsg(e));
@@ -242,6 +244,9 @@ function UserModal({ open, groups, onClose, onDone }: { open: boolean; groups: G
           </Select>
         </Field>
         <Field label={t.admin.fullName}><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
+        <Field label={t.admin.usernameAuto}>
+          <Input autoComplete="off" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
+        </Field>
         <Field label={t.admin.phone}>
           <Input type="tel" inputMode="tel" autoComplete="off" placeholder={t.admin.phonePlaceholder} value={phone} onChange={(e) => setPhone(e.target.value)} />
         </Field>
@@ -259,6 +264,7 @@ function UserModal({ open, groups, onClose, onDone }: { open: boolean; groups: G
 
 function EditUserModal({ user, groups, onClose, onDone }: { user: User | null; groups: Group[]; onClose: () => void; onDone: () => void }) {
   const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
   const [groupId, setGroupId] = useState("");
   const [role, setRole] = useState<Role>("student");
@@ -268,6 +274,7 @@ function EditUserModal({ user, groups, onClose, onDone }: { user: User | null; g
   if (user && last.current !== user.id) {
     last.current = user.id;
     setFullName(user.full_name);
+    setUsername(user.username);
     setPhone(formatPhone(user.phone));
     setGroupId(user.group?.id || "");
     setRole(user.role);
@@ -280,7 +287,7 @@ function EditUserModal({ user, groups, onClose, onDone }: { user: User | null; g
     setBusy(true);
     setError("");
     try {
-      await api(`/admin/users/${user.id}`, { method: "PATCH", body: { full_name: fullName, phone: phone.trim() || null, group_id: groupId || null, clear_group: !groupId, role } });
+      await api(`/admin/users/${user.id}`, { method: "PATCH", body: { full_name: fullName, username: username.trim() || null, phone: phone.trim(), group_id: groupId || null, clear_group: !groupId, role } });
       onDone();
       onClose();
     } catch (e) {
@@ -293,6 +300,9 @@ function EditUserModal({ user, groups, onClose, onDone }: { user: User | null; g
     <Modal open onClose={onClose} title={`${t.app.edit}: ${user.full_name}`} footer={<><Button variant="secondary" onClick={onClose}>{t.app.cancel}</Button><Button loading={busy} onClick={submit}>{t.app.save}</Button></>}>
       <div className="space-y-4">
         <Field label={t.admin.fullName}><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
+        <Field label={t.admin.username}>
+          <Input autoComplete="off" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
+        </Field>
         <Field label={t.admin.phone}>
           <Input type="tel" inputMode="tel" autoComplete="off" placeholder={t.admin.phonePlaceholder} value={phone} onChange={(e) => setPhone(e.target.value)} />
         </Field>
@@ -340,7 +350,7 @@ function ImportModal({ open, onClose, onDone }: { open: boolean; onClose: () => 
     <Modal open={open} onClose={onClose} title={t.admin.import} footer={<><Button variant="secondary" onClick={onClose}>{t.app.cancel}</Button><Button loading={busy} disabled={!file} onClick={submit}>{t.admin.import}</Button></>}>
       <div className="space-y-4">
         <p className="text-sm text-ink-soft">
-          Ustunlar: <b>F.I.Sh.</b> | <b>Rol</b> (student/teacher) | <b>Guruh</b> | <b>Telefon raqam</b> (majburiy, masalan +998 90 123 45 67). Parollar avtomatik yaratiladi.
+          Ustunlar: <b>F.I.Sh.</b> | <b>Rol</b> (student/teacher) | <b>Guruh</b> | <b>Login</b> (ixtiyoriy) | <b>Telefon</b> (ixtiyoriy). Parollar avtomatik yaratiladi.
         </p>
         <Button variant="secondary" onClick={() => downloadFile("/admin/users/import-template", "shablon.xlsx")}>⬇ {t.admin.importTemplate}</Button>
         <label className={clsx("flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-8 text-sm", file ? "border-brand-400 bg-brand-50" : "border-slate-300 hover:bg-slate-50")}>

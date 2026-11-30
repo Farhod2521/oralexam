@@ -17,7 +17,7 @@ async def test_login_and_me(client, world, login_as):
 
 @pytest.mark.asyncio
 async def test_wrong_password(client, world):
-    r = await client.post("/api/v1/auth/login", json={"phone": PHONES["t1"], "password": "nope"})
+    r = await client.post("/api/v1/auth/login", json={"username": "t1", "password": "nope"})
     assert r.status_code == 401
     assert r.json()["code"] == "invalid_credentials"
 
@@ -26,14 +26,14 @@ async def test_wrong_password(client, world):
 async def test_rate_limit(client, world):
     codes = []
     for _ in range(12):
-        r = await client.post("/api/v1/auth/login", json={"phone": PHONES["s2"], "password": "bad"})
+        r = await client.post("/api/v1/auth/login", json={"username": "s2", "password": "bad"})
         codes.append(r.status_code)
     assert 429 in codes
 
 
 @pytest.mark.asyncio
 async def test_refresh_rotation(client, world):
-    r = await client.post("/api/v1/auth/login", json={"phone": PHONES["s1"], "password": "secret123"})
+    r = await client.post("/api/v1/auth/login", json={"username": "s1", "password": "secret123"})
     assert r.status_code == 200
     r2 = await client.post("/api/v1/auth/refresh")
     assert r2.status_code == 200
@@ -63,7 +63,7 @@ async def test_blocked_user(client, world):
         u = await db.get(User, world["s2"].id)
         u.is_active = False
         await db.commit()
-    r = await client.post("/api/v1/auth/login", json={"phone": PHONES["s2"], "password": "secret123"})
+    r = await client.post("/api/v1/auth/login", json={"username": "s2", "password": "secret123"})
     assert r.status_code == 403
 
 
@@ -79,16 +79,19 @@ def test_normalize_phone():
 
 @pytest.mark.asyncio
 async def test_login_phone_formats(client, world):
-    # Bitta raqam turli ko'rinishda yozilsa ham kiradi
+    # Telefon raqami bor foydalanuvchi login o'rniga raqam bilan ham kiradi (turli yozuvda)
     for raw in ("+998 90 222 22 01", "998902222201", "90 222-22-01"):
-        r = await client.post("/api/v1/auth/login", json={"phone": raw, "password": "secret123"})
+        r = await client.post("/api/v1/auth/login", json={"username": raw, "password": "secret123"})
         assert r.status_code == 200, (raw, r.text)
         assert r.json()["user"]["phone"] == "+998902222201"
 
 
 @pytest.mark.asyncio
-async def test_login_by_username_not_allowed(client, world):
+async def test_login_by_username(client, world):
+    # Login katta-kichik harfga sezgir emas
+    r = await client.post("/api/v1/auth/login", json={"username": "S1", "password": "secret123"})
+    assert r.status_code == 200 and r.json()["user"]["username"] == "s1"
+    r = await client.post("/api/v1/auth/login", json={"username": "nobody", "password": "secret123"})
+    assert r.status_code == 401 and r.json()["detail"] == "Login yoki parol noto'g'ri"
     r = await client.post("/api/v1/auth/login", json={"phone": "s1", "password": "secret123"})
-    assert r.status_code == 401
-    r = await client.post("/api/v1/auth/login", json={"username": "s1", "password": "secret123"})
     assert r.status_code == 422

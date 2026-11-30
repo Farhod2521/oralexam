@@ -10,12 +10,11 @@ import { downloadFile, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/time";
 import type { Group, User } from "@/lib/types";
-import { formatPhone } from "@/lib/phone";
 
 interface Row {
   session_id: string;
   student: string;
-  phone: string;
+  username: string;
   group: string;
   teacher: string;
   subject: string;
@@ -94,7 +93,7 @@ export default function ResultsPage() {
                   <tr key={r.session_id}>
                     <td>
                       <Link href={`/teacher/sessions/${r.session_id}/review`} className="font-medium text-ink hover:text-brand-700 hover:underline">{r.student}</Link>
-                      <div className="text-xs text-ink-muted">{formatPhone(r.phone)}</div>
+                      <div className="text-xs text-ink-muted">{r.username}</div>
                     </td>
                     <td>{r.group || "—"}</td>
                     <td>{r.teacher}</td>

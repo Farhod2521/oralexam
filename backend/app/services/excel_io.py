@@ -3,7 +3,7 @@
 import io
 import re
 
-from app.utils import format_phone, normalize_phone
+from app.utils import normalize_phone
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
@@ -11,7 +11,7 @@ from openpyxl.styles import Font, PatternFill
 HEADER_FILL = PatternFill("solid", fgColor="0F9E8C")
 
 # Import shabloni ustunlari
-IMPORT_COLUMNS = ["F.I.Sh.", "Rol (student/teacher)", "Guruh", "Telefon raqam"]
+IMPORT_COLUMNS = ["F.I.Sh.", "Rol (student/teacher)", "Guruh", "Login (ixtiyoriy)", "Telefon (ixtiyoriy)"]
 
 _TRANSLIT = str.maketrans({
     "ʻ": "", "ʼ": "", "'": "", "’": "", "‘": "", "`": "",
@@ -38,10 +38,10 @@ def import_template() -> bytes:
     ws = wb.active
     ws.title = "Foydalanuvchilar"
     ws.append(IMPORT_COLUMNS)
-    ws.append(["Aliyev Vali", "student", "1-guruh", "+998 90 123 45 67"])
-    ws.append(["Karimova Nodira", "teacher", "", "+998 91 765 43 21"])
+    ws.append(["Aliyev Vali", "student", "1-guruh", "", ""])
+    ws.append(["Karimova Nodira", "teacher", "", "nkarimova", "+998 91 765 43 21"])
     _style_header(ws)
-    for col, w in zip("ABCD", (34, 22, 14, 22)):
+    for col, w in zip("ABCDE", (34, 22, 14, 20, 22)):
         ws.column_dimensions[col].width = w
     buf = io.BytesIO()
     wb.save(buf)
@@ -80,8 +80,8 @@ def parse_import(data: bytes) -> tuple[list[dict], list[str]]:
     rows: list[dict] = []
     errors: list[str] = []
     for idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-        cells = [_cell(c) for c in (list(row) + [None] * 4)[:4]]
-        full_name, role_raw, group, phone_raw = cells
+        cells = [_cell(c) for c in (list(row) + [None] * 5)[:5]]
+        full_name, role_raw, group, username, phone_raw = cells
         if not any(cells):
             continue
         if not full_name:
@@ -91,14 +91,17 @@ def parse_import(data: bytes) -> tuple[list[dict], list[str]]:
         if role is None:
             errors.append(f"{idx}-qator: noma'lum rol '{role_raw}'")
             continue
-        if not phone_raw:
-            errors.append(f"{idx}-qator: telefon raqam bo'sh")
+        if username and not re.fullmatch(r"[A-Za-z0-9._-]{3,64}", username):
+            errors.append(f"{idx}-qator: login faqat lotin harf, raqam, . _ - bo'lishi kerak (3–64 belgi)")
             continue
-        phone = normalize_phone(phone_raw)
-        if not phone:
-            errors.append(f"{idx}-qator: telefon raqam noto'g'ri '{phone_raw}' (masalan: +998 90 123 45 67)")
-            continue
-        rows.append({"full_name": full_name, "role": role, "group": group or None, "phone": phone, "row": idx})
+        phone = None
+        if phone_raw:
+            phone = normalize_phone(phone_raw)
+            if not phone:
+                errors.append(f"{idx}-qator: telefon raqam noto'g'ri '{phone_raw}' (masalan: +998 90 123 45 67)")
+                continue
+        rows.append({"full_name": full_name, "role": role, "group": group or None, "username": username or None,
+                     "phone": phone, "row": idx})
     return rows, errors
 
 
@@ -107,13 +110,13 @@ def results_xlsx(rows: list[dict], scale_label: str) -> bytes:
     ws = wb.active
     ws.title = "Natijalar"
     ws.append([
-        "O'quvchi", "Telefon", "Guruh", "O'qituvchi", "Fan/mavzu", "Sana", "Holat",
+        "O'quvchi", "Login", "Guruh", "O'qituvchi", "Fan/mavzu", "Sana", "Holat",
         f"Ball ({scale_label})", "Qaror", "Natija", "Shubha balli",
     ])
     _style_header(ws)
     for r in rows:
         ws.append([
-            r["student"], format_phone(r["phone"]), r["group"], r["teacher"], r["subject"], r["date"], r["status"],
+            r["student"], r["username"], r["group"], r["teacher"], r["subject"], r["date"], r["status"],
             r["score"], r["decision"], r["result"], r["suspicion"],
         ])
     for col, w in zip("ABCDEFGHIJK", (30, 19, 10, 26, 24, 18, 14, 12, 16, 12, 12)):

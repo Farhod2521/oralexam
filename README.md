@@ -78,18 +78,14 @@ Birinchi yig'ish 5–10 daqiqa davom etadi: Egress image ~2 GB, MediaPipe/COCO-S
 
 ### Seed ma'lumotlar
 
-Tizimga **telefon raqam va parol** bilan kiriladi.
+Tizimga **login va parol** bilan kiriladi. Telefon raqami kiritilgan foydalanuvchi login o'rniga
+raqamini ham yozishi mumkin (telefon ixtiyoriy).
 
-| Rol | Telefon raqam | Parol |
+| Rol | Login | Parol |
 |---|---|---|
-| Admin | `+998 90 000 00 00` (`.env` dagi `SEED_ADMIN_PHONE`) | `admin123` |
-| O'qituvchi | `+998 90 111 11 01`, `+998 90 111 11 02` | `teacher123` |
-| O'quvchi | `+998 90 222 22 01` … `+998 90 222 22 10` | `student123` |
-
-Eski bazada (telefon ustuni qo'shilishidan oldin yaratilgan) namunaviy akkauntlarga seed shu raqamlarni avtomatik
-biriktiradi. Boshqa foydalanuvchilar uchun raqamni admin panelda ("Foydalanuvchilar" → "Tahrirlash") kiriting:
-raqami yo'q foydalanuvchi tizimga kira olmaydi. Raqamlar `+998901234567` ko'rinishida saqlanadi;
-`90 123 45 67`, `998901234567`, `+998 (90) 123-45-67` kabi yozuvlar ham qabul qilinadi.
+| Admin | `admin` (`.env` dagi `SEED_ADMIN_USERNAME`) | `admin123` |
+| O'qituvchi | `teacher1`, `teacher2` | `teacher123` |
+| O'quvchi | `student01` … `student10` | `student123` |
 
 Seed 3 ta namuna seans yaratadi. Birinchisi hozirdan 5 daqiqa keyinga belgilanadi, unga darhol kirish mumkin.
 **Production'da admin parolini darhol o'zgartiring** (`.env` dagi `SEED_ADMIN_PASSWORD`).
@@ -195,7 +191,7 @@ sudo bash deploy.sh
 5. `ufw` yoqilgan bo'lsa — LiveKit media portlarini ochadi;
 6. oxirida manzillar, ochilishi kerak bo'lgan portlar va admin ma'lumotini chiqaradi.
 
-**Admin** `.env` dagi `SEED_ADMIN_PHONE` / `SEED_ADMIN_PASSWORD` bilan birinchi ishga tushirishda yaratiladi.
+**Admin** `.env` dagi `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` (login `admin`) bilan birinchi ishga tushirishda yaratiladi.
 Production'da namunaviy o'qituvchi/o'quvchilar yaratilmaydi (`SEED_DEMO=false`) — ularni admin panelda
 qo'shasiz ("Foydalanuvchilar" → "Yangi foydalanuvchi" yoki Excel import).
 
@@ -203,6 +199,12 @@ qo'shasiz ("Foydalanuvchilar" → "Yangi foydalanuvchi" yoki Excel import).
 `LIVEKIT_TCP_PORT/tcp` va `LIVEKIT_UDP_START–LIVEKIT_UDP_END/udp` (aniq qiymatlarni skript oxirida yozadi).
 
 **Yangilash** (GitHub'dagi yangi versiya): `cd oralexam && sudo bash deploy.sh --pull`
+
+**BIAo'-26 guruhini qo'shish** (17 o'quvchi + o'qituvchi, `backend/scripts/add_biao26.py`):
+```bash
+docker compose -f docker-compose.prod.yml exec backend python -m scripts.add_biao26
+```
+Login/parol: o'quvchilar `student-1` … `student-17` (parol login bilan bir xil), o'qituvchi `kuchkarov` / `12345678`.
 
 Loglar: `docker compose -f docker-compose.prod.yml logs -f backend` ·
 To'xtatish: `docker compose -f docker-compose.prod.yml down` (ma'lumotlar volume'larda saqlanadi).

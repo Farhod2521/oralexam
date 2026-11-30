@@ -79,7 +79,6 @@ chmod 600 .env
 FRONTEND_DOMAIN="$(env_get FRONTEND_DOMAIN)"
 API_DOMAIN="$(env_get API_DOMAIN)"
 [ -n "$FRONTEND_DOMAIN" ] && [ -n "$API_DOMAIN" ] || die ".env da FRONTEND_DOMAIN va API_DOMAIN bo'lishi kerak"
-[ -n "$(env_get SEED_ADMIN_PHONE)" ] || die ".env da SEED_ADMIN_PHONE (admin telefon raqami) bo'lishi kerak"
 
 # ---------------------------------------------------------------- git pull
 if [ "$PULL" = 1 ]; then
@@ -375,7 +374,8 @@ echo "  Sayt:        $scheme://$FRONTEND_DOMAIN        (tekshiruv: $code_f)"
 echo "  API:         $scheme://$API_DOMAIN/api/docs   (health: $code_a)"
 echo "  LiveKit:     wss://$API_DOMAIN/livekit"
 echo
-echo "  Admin:       telefon $(env_get SEED_ADMIN_PHONE)  /  parol: .env dagi SEED_ADMIN_PASSWORD"
+ADMIN_LOGIN="$(env_get SEED_ADMIN_USERNAME)"
+echo "  Admin:       login ${ADMIN_LOGIN:-admin}  /  parol: .env dagi SEED_ADMIN_PASSWORD"
 echo "               (birinchi ishga tushirishda yaratiladi; o'qituvchi va o'quvchilar admin panelda qo'shiladi)"
 echo
 echo "  Tashqaridan ochiq bo'lishi kerak (provayder/cloud firewall'da ham):"

@@ -37,14 +37,14 @@ def to_xlsx(rows: list[dict], login_url: str = "") -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Kirish ma'lumotlari"
-    headers = ["F.I.Sh.", "Rol", "Guruh", "Telefon raqam", "Vaqtinchalik parol"]
+    headers = ["F.I.Sh.", "Rol", "Guruh", "Login", "Parol", "Telefon"]
     ws.append(headers)
     for c in ws[1]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="0F9E8C")
     for r in rows:
-        ws.append([r["full_name"], ROLE_UZ.get(r["role"], r["role"]), r.get("group") or "", format_phone(r.get("phone")), r["password"]])
-    for col, w in zip("ABCDE", (34, 14, 14, 20, 20)):
+        ws.append([r["full_name"], ROLE_UZ.get(r["role"], r["role"]), r.get("group") or "", r.get("username", ""), r["password"], format_phone(r.get("phone"))])
+    for col, w in zip("ABCDEF", (34, 14, 14, 18, 20, 20)):
         ws.column_dimensions[col].width = w
     if login_url:
         ws.append([])
@@ -63,18 +63,18 @@ def to_pdf(rows: list[dict], login_url: str = "") -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=36, rightMargin=36, topMargin=36, bottomMargin=36)
     styles = getSampleStyleSheet()
-    story = [Paragraph("OralExam — telefon raqamlar va vaqtinchalik parollar", styles["Title"])]
+    story = [Paragraph("OralExam — login va parollar", styles["Title"])]
     if login_url:
         story.append(Paragraph(f"Kirish manzili: {login_url}", styles["Normal"]))
-    story.append(Paragraph("Tizimga telefon raqam va parol bilan kiriladi. Birinchi kirishda parolni o'zgartirish so'raladi.", styles["Normal"]))
+    story.append(Paragraph("Tizimga login va parol bilan kiriladi.", styles["Normal"]))
     story.append(Spacer(1, 12))
-    data = [["F.I.Sh.", "Rol", "Guruh", "Telefon", "Parol"]]
+    data = [["F.I.Sh.", "Rol", "Guruh", "Login", "Parol"]]
     for r in rows:
         data.append([
             _ascii(r["full_name"]), ROLE_UZ.get(r["role"], r["role"]), _ascii(r.get("group") or ""),
-            format_phone(r.get("phone")), r["password"],
+            r.get("username", ""), r["password"],
         ])
-    t = Table(data, colWidths=[160, 65, 60, 125, 100], repeatRows=1)
+    t = Table(data, colWidths=[170, 65, 60, 110, 105], repeatRows=1)
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F9E8C")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),

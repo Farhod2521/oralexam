@@ -18,7 +18,7 @@ from app.config import settings
 from app.core.security import hash_password
 from app.db import SessionLocal
 from app.models import ExamSession, Group, Role, SessionQuestion, User
-from app.utils import format_phone, normalize_phone, utcnow
+from app.utils import normalize_phone, utcnow
 
 # (ichki login, F.I.Sh., telefon)
 TEACHERS = [
@@ -49,7 +49,10 @@ QUESTIONS = [
 ]
 
 
-def _admin_phone() -> str:
+def _admin_phone() -> str | None:
+    """Admin telefoni ixtiyoriy (kirish login bilan). Berilgan bo'lsa — to'g'ri bo'lishi shart."""
+    if not (settings.seed_admin_phone or "").strip():
+        return None
     phone = normalize_phone(settings.seed_admin_phone)
     if not phone:
         raise SystemExit(f"SEED_ADMIN_PHONE noto'g'ri: {settings.seed_admin_phone!r}")
@@ -58,7 +61,7 @@ def _admin_phone() -> str:
 
 async def _backfill_phones(db) -> int:
     """Eski bazadagi namunaviy akkauntlarga telefon raqam biriktiradi (bo'sh bo'lsa va raqam band bo'lmasa)."""
-    wanted = {settings.seed_admin_username: _admin_phone()}
+    wanted = {settings.seed_admin_username: _admin_phone()} if _admin_phone() else {}
     wanted.update({u: p for u, _, p in TEACHERS})
     wanted.update({u: p for u, _, _, p in STUDENTS})
     users = (await db.execute(select(User).where(User.username.in_(wanted), User.phone.is_(None)))).scalars().all()
@@ -99,7 +102,7 @@ async def main() -> None:
         db.add(admin)
         if not settings.seed_demo:
             await db.commit()
-            print(f"Seed tayyor: admin {format_phone(_admin_phone())} (parol — .env dagi SEED_ADMIN_PASSWORD)")
+            print(f"Seed tayyor: admin login '{settings.seed_admin_username}' (parol — .env dagi SEED_ADMIN_PASSWORD)")
             return
         groups = {name: Group(name=name) for name in GROUP_RENAMES.values()}
         db.add_all(groups.values())
@@ -127,10 +130,10 @@ async def main() -> None:
             for i, q in enumerate(QUESTIONS):
                 db.add(SessionQuestion(session_id=sid, order=i, text=q))
         await db.commit()
-        print("Seed tayyor (telefon raqam / parol):")
-        print(f"  admin     : {format_phone(_admin_phone())} / {settings.seed_admin_password}")
-        print(f"  o'qituvchi: {format_phone(TEACHERS[0][2])} … {format_phone(TEACHERS[-1][2])} / teacher123")
-        print(f"  o'quvchi  : {format_phone(STUDENTS[0][3])} … {format_phone(STUDENTS[-1][3])} / student123")
+        print("Seed tayyor (login / parol):")
+        print(f"  admin     : {settings.seed_admin_username} / {settings.seed_admin_password}")
+        print("  o'qituvchi: teacher1, teacher2 / teacher123")
+        print("  o'quvchi  : student01 … student10 / student123")
 
 
 if __name__ == "__main__":

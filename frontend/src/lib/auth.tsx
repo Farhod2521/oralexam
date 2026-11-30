@@ -8,7 +8,7 @@ import type { Role, User } from "./types";
 interface AuthCtx {
   user: User | null;
   loading: boolean;
-  login(phone: string, password: string, remember?: boolean): Promise<User>;
+  login(username: string, password: string, remember?: boolean): Promise<User>;
   logout(): Promise<void>;
   setUser(u: User): void;
   reload(): Promise<void>;
@@ -46,8 +46,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     reload();
   }, [reload]);
 
-  const login = async (phone: string, password: string, remember = true) => {
-    const data = await api<{ access_token: string; user: User }>("/auth/login", { body: { phone, password } });
+  const login = async (username: string, password: string, remember = true) => {
+    const data = await api<{ access_token: string; user: User }>("/auth/login", { body: { username, password } });
     setRemember(remember);
     setToken(data.access_token);
     setUser(data.user);
