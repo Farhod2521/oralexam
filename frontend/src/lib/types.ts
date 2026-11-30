@@ -70,6 +70,7 @@ export interface ExamSession {
   retake_requested_at: string | null;
   retake_requested: boolean;
   teacherless: boolean;
+  teacherless_remaining_ms: number | null;
 }
 
 export interface Ticket {

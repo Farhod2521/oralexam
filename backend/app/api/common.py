@@ -4,6 +4,7 @@ from app.models import Decision, ExamSession, ProctorEvent, Role, Ticket, User
 from app.schemas import EventOut, SessionOut, TicketOut, UserBrief
 from app.services import storage
 from app.services.sessions import can_enter, event_offset_ms, student_stage
+from app.utils import utcnow
 
 
 def ticket_out(t: Ticket, with_questions: bool = True) -> TicketOut:
@@ -57,6 +58,10 @@ def session_out(
             ticket_scope and (ticket_scope[1] or (s.student.group_id in ticket_scope[0]))
         ),
         teacherless=bool(s.student.group and s.student.group.teacherless_enabled),
+        teacherless_remaining_ms=(
+            max(0, int(((s.student.group.teacherless_end_at - utcnow()).total_seconds()) * 1000))
+            if s.student.group and s.student.group.teacherless_enabled and s.student.group.teacherless_end_at else None
+        ),
         retake_requested_at=s.retake_requested_at,
         retake_requested=bool(s.retake_requested_at),
     )

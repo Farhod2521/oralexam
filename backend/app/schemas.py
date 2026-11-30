@@ -146,6 +146,7 @@ class SessionOut(BaseModel):
     # o'quvchining guruhi (yoki zaxira) uchun biletlar bor — suhbatdan oldin bilet tanlash kerak
     ticket_required: bool = False
     teacherless: bool = False
+    teacherless_remaining_ms: int | None = None
     retake_requested_at: datetime | None = None
     retake_requested: bool = False
 
