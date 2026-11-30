@@ -237,6 +237,16 @@ docker compose -f docker-compose.prod.yml exec backend   python -m scripts.sched
 ```
 Skript qayta ishga tushirilsa, shu o'quvchiga bugungi mavjud suhbat bo'lsa, takror yaratmaydi.
 
+**BIAo'-26 ni Word fayl bilan to'liq qayta boshlash** (faqat BIAo'-26 guruhi, uning o'quvchilari,
+biletlar va suhbatlarini o'chiradi; boshqa guruhlarga tegmaydi):
+```bash
+docker compose -f docker-compose.prod.yml cp "savollar.docx" backend:/tmp/savollar.docx
+docker compose -f docker-compose.prod.yml exec backend   python -m scripts.reset_biao26 --docx /tmp/savollar.docx --confirm-reset
+```
+`--confirm-reset` ataylab majburiy: bu amal BIAo'-26 eski suhbatlari va biletlari o'chirilishini tasdiqlaydi.
+Skript Word savollarini qayta import qiladi, 17 o'quvchini qayta yaratadi va bugungi suhbatlarni ketma-ket belgilaydi.
+Suhbatga kirishda o'quvchiga avval bilet tanlash modal oynasi chiqadi.
+
 Loglar: `docker compose -f docker-compose.prod.yml logs -f backend` ·
 To'xtatish: `docker compose -f docker-compose.prod.yml down` (ma'lumotlar volume'larda saqlanadi).
 

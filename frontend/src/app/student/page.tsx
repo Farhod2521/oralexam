@@ -7,13 +7,13 @@ import useSWR from "swr";
 import { AppShell } from "@/components/AppShell";
 import { I } from "@/components/icons";
 import { Avatar, GradeBadge } from "@/components/SessionTable";
-import { ErrorBox, PageLoader, StatusBadge } from "@/components/ui";
+import { Button, ErrorBox, PageLoader, StatusBadge, useToast } from "@/components/ui";
 import { t } from "@/i18n/uz";
-import { errMsg, fetcher } from "@/lib/api";
+import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { studentNextStep } from "@/lib/steps";
 import { fmtDateTime, fmtTime, serverNow, syncTime } from "@/lib/time";
-import type { ExamSession } from "@/lib/types";
+import type { ExamSession, Ticket } from "@/lib/types";
 
 const ACTIVE = ["scheduled", "waiting", "in_progress"];
 const JOIN_EARLY_MS = 10 * 60_000;
@@ -106,13 +106,18 @@ function Steps({ s }: { s: ExamSession }) {
   );
 }
 
-function EnterButton({ s, now, big }: { s: ExamSession; now: number; big?: boolean }) {
+function EnterButton({ s, now, big, onTicket }: { s: ExamSession; now: number; big?: boolean; onTicket?: (s: ExamSession) => void }) {
   const opens = new Date(s.scheduled_at).getTime() - JOIN_EARLY_MS;
   const cls = clsx(
     "inline-flex w-full items-center justify-center gap-2.5 rounded-2xl font-bold transition",
     big ? "h-14 text-lg" : "h-12 text-base",
   );
   if (s.can_enter) {
+    if (s.ticket_required && !s.ticket && onTicket) {
+      return <button type="button" onClick={() => onTicket(s)} className={clsx(cls, "bg-gradient-to-r from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/25 hover:brightness-105")}>
+        <I.book className="h-5 w-5" /> {t.ticket.title} <I.chevronDown className="h-4 w-4 -rotate-90" />
+      </button>;
+    }
     return (
       <Link
         href={studentNextStep(s)}
@@ -136,7 +141,7 @@ function EnterButton({ s, now, big }: { s: ExamSession; now: number; big?: boole
   );
 }
 
-function NextSessionCard({ s, now }: { s: ExamSession; now: number }) {
+function NextSessionCard({ s, now, onTicket }: { s: ExamSession; now: number; onTicket?: (s: ExamSession) => void }) {
   const start = new Date(s.scheduled_at).getTime();
   const opens = start - JOIN_EARLY_MS;
   const live = s.status === "in_progress";
@@ -206,17 +211,55 @@ function NextSessionCard({ s, now }: { s: ExamSession; now: number }) {
         </div>
 
         <div className="mt-7">
-          <EnterButton s={s} now={now} big />
+          <EnterButton s={s} now={now} big onTicket={onTicket} />
         </div>
       </div>
     </div>
   );
 }
 
+
+function TicketModal({ s, onClose, onSaved }: { s: ExamSession | null; onClose: () => void; onSaved: (s: ExamSession) => void }) {
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [selected, setSelected] = useState<string | null>(s?.ticket?.id || null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!s) return;
+    setSelected(s.ticket?.id || null);
+    api<Ticket[]>(`/sessions/${s.id}/tickets`).then(setTickets).catch((e) => setError(errMsg(e)));
+  }, [s]);
+  if (!s) return null;
+  const chosen = tickets.find((x) => x.id === selected);
+  const save = async () => {
+    if (!selected) return setError(t.ticket.pickFirst);
+    setBusy(true); setError("");
+    try {
+      const updated = await api<ExamSession>(`/sessions/${s.id}/ticket`, { body: { ticket_id: selected } });
+      onSaved(updated); onClose();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-7">
+      <div className="flex items-start justify-between gap-4">
+        <div><h2 className="text-xl font-extrabold text-ink sm:text-2xl">{t.ticket.title}</h2><p className="mt-1 text-sm leading-relaxed text-ink-muted">{t.ticket.hint}</p></div>
+        <button type="button" onClick={onClose} className="rounded-xl p-2 text-xl text-slate-400 hover:bg-slate-100">×</button>
+      </div>
+      <div className="mt-5 grid grid-cols-4 gap-2.5 sm:grid-cols-6">
+        {tickets.map((tk) => <button key={tk.id} type="button" onClick={() => setSelected(tk.id)} className={clsx("relative aspect-square rounded-2xl border-2 text-2xl font-extrabold transition", selected === tk.id ? "border-brand-500 bg-brand-500 text-white" : "border-slate-200 text-ink hover:border-brand-300")}>{tk.reserve ? `Z${tk.number}` : tk.number}<span className="block text-[10px] uppercase tracking-wider">{tk.reserve ? "zaxira" : "bilet"}</span></button>)}
+      </div>
+      {chosen && <div className="mt-5 rounded-2xl border border-brand-200 bg-brand-50 p-4"><div className="mb-3 text-xs font-bold uppercase text-brand-700">{t.ticket.questions}</div><ol className="space-y-2 text-sm leading-relaxed text-ink">{chosen.questions.map((q, i) => <li key={i} className="flex gap-2"><b>{i + 1}.</b><span>{q}</span></li>)}</ol></div>}
+      <ErrorBox>{error}</ErrorBox>
+      <Button className="mt-5 w-full" size="lg" disabled={!selected} loading={busy} onClick={save}>{t.ticket.confirm}</Button>
+    </div>
+  </div>;
+}
+
 export default function StudentHome() {
   const { ready, user } = useRequireRole(["student"]);
   const { data, error, isLoading, mutate } = useSWR<ExamSession[]>(ready ? "/me/sessions" : null, fetcher, { refreshInterval: 15000 });
   const now = useNow();
+  const [ticketSession, setTicketSession] = useState<ExamSession | null>(null);
   const lastRefresh = useRef(0);
 
   const active = (data || []).filter((s) => ACTIVE.includes(s.status));
@@ -289,7 +332,7 @@ export default function StudentHome() {
       {data && data.length > 0 && (
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <div className="min-w-0 space-y-6">
-            {next && <NextSessionCard s={next} now={now} />}
+            {next && <NextSessionCard s={next} now={now} onTicket={setTicketSession} />}
 
             {active.length > 1 && (
               <section>
@@ -315,7 +358,7 @@ export default function StudentHome() {
                         </span>
                       </div>
                       <div className="mt-4">
-                        <EnterButton s={s} now={now} />
+                        <EnterButton s={s} now={now} onTicket={setTicketSession} />
                       </div>
                     </div>
                   ))}
@@ -374,6 +417,7 @@ export default function StudentHome() {
           </aside>
         </div>
       )}
+      <TicketModal s={ticketSession} onClose={() => setTicketSession(null)} onSaved={(updated) => { mutate((old) => old?.map((x) => x.id === updated.id ? updated : x), false); }} />
     </AppShell>
   );
 }
