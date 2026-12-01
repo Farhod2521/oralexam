@@ -87,7 +87,7 @@ export const uz = {
     steps: [
       "Telegram'da botni oching va «Start» ni bosing",
       "«✅ Ro'yxatdan o'tish» tugmasini bosing — login va parolingiz keladi",
-      "«🚀 Saytga kirish» tugmasini bosing — bu sahifa avtomatik kiradi",
+      "«🚀 Saytga kirish» tugmasini bosing — sayt ochiladi va darhol kirasiz",
     ],
     waiting: "Telegram'dagi tasdiqni kutyapmiz...",
     linked: "Ro'yxatdan o'tdingiz! Endi botdagi «🚀 Saytga kirish» tugmasini bosing.",
@@ -97,6 +97,10 @@ export const uz = {
     disabled: "Telegram orqali ro'yxatdan o'tish hozircha yoqilmagan.",
     backToLogin: "Login va parol bilan kirish",
     success: "Kirildi! Yo'naltirilmoqda...",
+  },
+  tgLogin: {
+    signingIn: "Saytga kirilmoqda...",
+    noToken: "Havola noto'g'ri. Botga /start yozing — yangi havola keladi.",
   },
   changePassword: {
     title: "Parolni o'zgartirish",

@@ -33,6 +33,8 @@ log = logging.getLogger(__name__)
 
 REG_TTL = 15 * 60
 REG_KEY = "tgreg:{}"
+LOGIN_TTL = 30 * 60
+LOGIN_KEY = "tglogin:{}"
 _bot_username: str | None = None
 
 
@@ -113,6 +115,33 @@ async def consume_registration(token: str) -> None:
     await get_redis().delete(REG_KEY.format(token))
 
 
+async def new_login_link(student_id: uuid.UUID, reg_token: str | None = None) -> str:
+    """Botdagi "Saytga kirish" tugmasi uchun bir martalik kirish havolasi tokeni."""
+    tok = secrets.token_urlsafe(24)
+    await get_redis().set(LOGIN_KEY.format(tok), json.dumps({"student_id": str(student_id), "reg": reg_token}), ex=LOGIN_TTL)
+    return tok
+
+
+async def claim_login_link(tok: str) -> dict | None:
+    if not tok or len(tok) > 64:
+        return None
+    r = get_redis()
+    key = LOGIN_KEY.format(tok)
+    raw = await r.get(key)
+    if not raw or not await r.delete(key):  # bir martalik
+        return None
+    return json.loads(raw)
+
+
+async def _login_kb(u: User, reg_token: str | None = None) -> dict:
+    """"Saytga kirish" — bosilganda sayt ochiladi va talaba darhol kiradi."""
+    tok = await new_login_link(u.id, reg_token)
+    url = f"{site_url()}/tg-login?t={tok}"
+    if url.startswith("https://"):
+        return _kb([{"text": "🚀 Saytga kirish", "url": url}])
+    return _kb([{"text": "🚀 Saytga kirish", "callback_data": f"login:{reg_token}"}] if reg_token else [])
+
+
 # ---------------- xabarlar ----------------
 def _kb(*rows: list[dict]) -> dict:
     return {"inline_keyboard": [r for r in rows if r]}
@@ -134,7 +163,7 @@ def _creds_text(u: User) -> str:
         f"{_who(u)}\n\n"
         f"🔑 Login: <code>{html.escape(u.username)}</code>\n"
         f"🔒 Parol: <code>{html.escape(u.plain_password or '')}</code>\n\n"
-        "👇 Saytga kirish uchun pastdagi tugmani bosing — ochiq turgan sayt sahifasi avtomatik kiradi.\n"
+        "👇 «🚀 Saytga kirish» tugmasini bosing — sayt ochiladi va darhol kirasiz.\n"
         "ℹ️ Keyin ham shu login va parol bilan kirishingiz mumkin."
     )
 
@@ -181,8 +210,9 @@ async def _on_message(msg: dict) -> None:
         if not token:
             if linked:
                 await _ensure_password(linked)
+                linked.must_change_password = False
                 await db.commit()
-                await send(chat_id, _creds_text(linked), _kb(_url_btn("🌐 Saytga kirish", "/login")))
+                await send(chat_id, _creds_text(linked), await _login_kb(linked))
             else:
                 await send(chat_id, "👋 <b>Assalomu alaykum!</b> Bu OnlineExam boti.\n\n"
                                     "📝 Ro'yxatdan o'tish uchun saytda guruhingiz va ismingizni tanlab, "
@@ -208,9 +238,10 @@ async def _on_message(msg: dict) -> None:
             return
         if u.telegram_id == chat_id:  # avval bog'langan — darhol login/parol va kirish tugmasi
             await _ensure_password(u)
+            u.must_change_password = False
             await db.commit()
             await update_registration(token, status="linked", chat_id=chat_id)
-            await send(chat_id, _creds_text(u), _kb([{"text": "🚀 Saytga kirish", "callback_data": f"login:{token}"}]))
+            await send(chat_id, _creds_text(u), await _login_kb(u, token))
             return
         await send(chat_id, f"{_who(u)}\n\n❓ Bu sizmisiz? Ro'yxatdan o'tish uchun tugmani bosing.",
                    _kb([{"text": "✅ Ro'yxatdan o'tish", "callback_data": f"reg:{token}"}]))
@@ -240,12 +271,13 @@ async def _on_callback(cq: dict) -> None:
             u.telegram_id = chat_id
             u.telegram_username = tg_username
             await _ensure_password(u)
+            u.must_change_password = False  # parol botda berildi — qayta almashtirish talab qilinmaydi
             await audit(db, "telegram_registered", actor_id=u.id, entity_type="user", entity_id=u.id,
                         data={"telegram_id": chat_id, "username": tg_username})
             await db.commit()
             await update_registration(token, status="linked", chat_id=chat_id)
             await call("answerCallbackQuery", {**answer, "text": "✅ Ro'yxatdan o'tdingiz"})
-            await send(chat_id, _creds_text(u), _kb([{"text": "🚀 Saytga kirish", "callback_data": f"login:{token}"}]))
+            await send(chat_id, _creds_text(u), await _login_kb(u, token))
         elif action == "login":
             if u.telegram_id != chat_id:
                 await call("answerCallbackQuery", {**answer, "text": "⛔ Ruxsat yo'q", "show_alert": True})

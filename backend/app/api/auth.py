@@ -234,7 +234,34 @@ async def register_status(token: str, request: Request, response: Response, db: 
     if not user or not user.is_active or user.telegram_id != reg.get("chat_id"):
         return {"status": "expired"}
     user.last_login_at = utcnow()
+    user.must_change_password = False
     out = await _issue(db, user, request, response)
     await audit(db, "login_telegram", actor_id=user.id, ip=client_ip(request))
     await db.commit()
     return {"status": "approved", **out.model_dump(mode="json")}
+
+
+class TelegramClaimIn(BaseModel):
+    t: str
+
+
+@router.post("/telegram/claim")
+async def telegram_claim(body: TelegramClaimIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    """Botdagi "Saytga kirish" havolasi: bir martalik token bilan darhol kirish.
+    Saytda kutib turgan ro'yxatdan o'tish sahifasi ham shu bilan kiradi."""
+    from app.services import telegram_bot
+
+    data = await telegram_bot.claim_login_link(body.t)
+    if not data:
+        raise AppError(401, "link_expired", "Havola eskirgan yoki ishlatilgan. Botga /start yozing — yangi havola keladi.")
+    user = await db.get(User, uuid.UUID(data["student_id"]))
+    if not user or not user.is_active or not user.telegram_id:
+        raise AppError(401, "link_expired", "Kirish mumkin emas. O'qituvchingizga murojaat qiling.")
+    if data.get("reg"):
+        await telegram_bot.update_registration(data["reg"], status="approved", chat_id=user.telegram_id)
+    user.last_login_at = utcnow()
+    user.must_change_password = False
+    out = await _issue(db, user, request, response)
+    await audit(db, "login_telegram_link", actor_id=user.id, ip=client_ip(request))
+    await db.commit()
+    return out

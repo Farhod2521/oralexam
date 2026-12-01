@@ -57,15 +57,22 @@ async def test_register_via_telegram_and_auto_login(client, world, bot):
         assert u.telegram_id == "777" and u.plain_password and u.plain_password in creds["text"]
     assert (await client.get(f"/api/v1/auth/register/status/{token}")).json()["status"] == "linked"
 
-    # boshqa Telegram hisob "Saytga kirish"ni bosolmaydi
-    await _hook(client, {"callback_query": {"id": "2", "from": {"id": 888}, "data": f"login:{token}"}})
-    assert (await client.get(f"/api/v1/auth/register/status/{token}")).json()["status"] == "linked"
-
-    await _hook(client, {"callback_query": {"id": "3", "from": {"id": 777}, "data": f"login:{token}"}})
-    r = await client.get(f"/api/v1/auth/register/status/{token}")
-    body = r.json()
+    # "Saytga kirish" — sayt ochiladigan bir martalik havola
+    btn = creds["reply_markup"]["inline_keyboard"][0][0]
+    assert btn["url"].startswith("https://exam.example.uz/tg-login?t=")
+    t = btn["url"].split("t=", 1)[1]
+    async with SessionLocal() as db:
+        u = (await db.execute(select(User).where(User.username == "s1"))).scalar_one()
+        u.must_change_password = True  # admin sozlamasi yoqilgan bo'lsa ham
+        await db.commit()
+    r = await client.post("/api/v1/auth/telegram/claim", json={"t": t})
+    assert r.status_code == 200, r.text
+    assert r.json()["access_token"] and r.json()["user"]["must_change_password"] is False
+    # havola bir martalik
+    assert (await client.post("/api/v1/auth/telegram/claim", json={"t": t})).status_code == 401
+    # saytda kutib turgan sahifa ham kiradi
+    body = (await client.get(f"/api/v1/auth/register/status/{token}")).json()
     assert body["status"] == "approved" and body["access_token"] and body["user"]["username"] == "s1"
-    # bir martalik
     assert (await client.get(f"/api/v1/auth/register/status/{token}")).json()["status"] == "expired"
 
     # boshqa Telegram hisob shu talabani bog'lay olmaydi
