@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import admin, auth, student, teacher, webhooks
+from app.api import telegram_bot as telegram_bot_api
 from app.config import settings
 from app.core.errors import AppError, app_error_handler
 from app.services import storage
@@ -25,6 +26,12 @@ async def lifespan(_: FastAPI):
         except Exception as e:  # noqa: BLE001
             log.warning("MinIO bucket tekshirilmadi (%s): %s", attempt + 1, e)
             await asyncio.sleep(2)
+    try:
+        from app.services import telegram_bot
+
+        await telegram_bot.set_webhook()
+    except Exception as e:  # noqa: BLE001
+        log.warning("Telegram webhook o'rnatilmadi: %s", e)
     yield
 
 
@@ -55,5 +62,5 @@ async def health():
     return {"ok": True}
 
 
-for r in (auth.router, student.router, teacher.router, admin.router, webhooks.router):
+for r in (auth.router, student.router, teacher.router, admin.router, webhooks.router, telegram_bot_api.router):
     app.include_router(r, prefix="/api/v1")

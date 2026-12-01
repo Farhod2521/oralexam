@@ -128,6 +128,7 @@ async def test_results_scale_conversion(client, world, login_as):
         db.add(Grade(session_id=s.id, score=80, scale_max=100, decision=Decision.accepted))
         await db.commit()
     h = await login_as("admin")
+    await client.put("/api/v1/admin/settings/grading", headers=h, json={"scale": "100"})
     r = await client.get("/api/v1/admin/results", headers=h)
     item = r.json()["items"][0]
     assert item["score"] == 80 and item["passed"] is True

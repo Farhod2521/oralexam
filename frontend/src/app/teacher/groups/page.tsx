@@ -49,6 +49,10 @@ export default function TeacherGroupsPage() {
     const end = start ? localInput(new Date(new Date(start).getTime() + n * SLOT_MIN * 60000).toISOString()) : (x[g.id]?.end || "");
     return { ...x, [g.id]: { start, end } };
   });
+  const unlinkTg = async (groupId: string, u: GroupStudent) => {
+    if (!confirm(`${u.full_name}: Telegram bog'lanishini bekor qilasizmi? Keyin talaba qaytadan ro'yxatdan o'tadi.`)) return;
+    try { await api(`/teacher/students/${u.id}/telegram`, { method: "DELETE" }); await loadStudents(groupId); toast(t.app.saved); } catch (e) { toast(errMsg(e), "err"); }
+  };
   const downloadZip = async () => {
     setZipping(true);
     try { await downloadFile("/teacher/groups/credentials.zip", "guruhlar_login_parol.zip"); } catch (e) { toast(errMsg(e), "err"); } finally { setZipping(false); }
@@ -83,7 +87,7 @@ export default function TeacherGroupsPage() {
             <I.chevronDown className={clsx("h-5 w-5 transition", open === g.id && "rotate-180")} />
           </button>
         </div>
-        {open === g.id && <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-3"><div className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Talabalar</div><div className="max-h-48 space-y-1 overflow-y-auto">{(students[g.id] || []).map((u, i) => <div key={u.id} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-sm"><span className="font-medium text-ink">{i + 1}. {u.full_name}</span><span className="flex shrink-0 items-center gap-2"><span className="font-mono text-xs text-ink-muted">{u.username}</span><span className={clsx("rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums", u.session_status === "finished" || u.session_status === "graded" ? "bg-emerald-50 text-emerald-700" : "bg-brand-50 text-brand-700")}>{slotLabel(u.scheduled_at)}</span></span></div>)}</div></div>}
+        {open === g.id && <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-3"><div className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Talabalar</div><div className="max-h-48 space-y-1 overflow-y-auto">{(students[g.id] || []).map((u, i) => <div key={u.id} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-sm"><span className="font-medium text-ink">{i + 1}. {u.full_name}</span><span className="flex shrink-0 items-center gap-2">{u.telegram_linked && <button type="button" title={`Telegram${u.telegram_username ? ` @${u.telegram_username}` : ""} — bog'lanishni bekor qilish`} onClick={() => unlinkTg(g.id, u)} className="rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-bold text-sky-700 hover:bg-red-50 hover:text-red-600">✈ TG</button>}<span className="font-mono text-xs text-ink-muted">{u.username}</span><span className={clsx("rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums", u.session_status === "finished" || u.session_status === "graded" ? "bg-emerald-50 text-emerald-700" : "bg-brand-50 text-brand-700")}>{slotLabel(u.scheduled_at)}</span></span></div>)}</div></div>}
         <div className="border-t border-slate-100 px-5 py-4"><Toggle checked={g.teacherless_enabled} onChange={(v) => toggle(g, v)} label={<span className="font-semibold">{t.teacher.teacherlessTitle}</span>} />
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">{g.teacherless_enabled ? t.teacher.teacherlessOn : t.teacher.teacherlessOff}</p>
           <div className="mt-4 grid grid-cols-2 gap-2"><label className="text-xs font-semibold text-ink-muted">{t.teacher.startTime}<Input type="datetime-local" className="mt-1 h-9 text-xs" value={times[g.id]?.start || ""} onChange={(e) => setStart(g, e.target.value)} /></label><label className="text-xs font-semibold text-ink-muted">{t.teacher.endTime}<Input type="datetime-local" className="mt-1 h-9 text-xs" value={times[g.id]?.end || ""} onChange={(e) => setTimes((x) => ({ ...x, [g.id]: { ...(x[g.id] || { start: "" }), end: e.target.value } }))} /></label></div>

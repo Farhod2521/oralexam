@@ -17,6 +17,8 @@ export interface TeacherGroup {
 export interface GroupStudent extends UserBrief {
   scheduled_at: string | null;
   session_status: string | null;
+  telegram_linked: boolean;
+  telegram_username: string | null;
 }
 
 export interface Group {

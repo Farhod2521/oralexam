@@ -44,6 +44,9 @@ class User(Base):
     # Faqat o'quvchilar: berilgan parol (login/parol ro'yxatini qayta yuklab olish uchun).
     # O'quvchi parolini o'zi almashtirsa tozalanadi.
     plain_password: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Telegram bot orqali ro'yxatdan o'tgan o'quvchi (bitta talaba — bitta Telegram hisob)
+    telegram_id: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
+    telegram_username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     full_name: Mapped[str] = mapped_column(String(200))
     group_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True

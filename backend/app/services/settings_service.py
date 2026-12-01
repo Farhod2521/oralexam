@@ -44,7 +44,7 @@ DEFAULTS: dict[str, dict] = {
     "scoring": DEFAULT_SCORING,
     "recording": DEFAULT_RECORDING,
     "retention": {"days": 90},
-    "grading": {"scale": "100", "pass_percent": 60},
+    "grading": {"scale": "5", "pass_percent": 60},  # 5 ballik baho: 5 a'lo · 4 yaxshi · 3 qoniqarli · 2 · 1
     "security": {"force_password_change": True},
 }
 
@@ -73,7 +73,7 @@ async def put_setting(db: AsyncSession, key: str, value: dict) -> dict:
 
 
 def scale_max(grading: dict) -> int:
-    return SCALE_MAX.get(str(grading.get("scale", "100")), 100)
+    return SCALE_MAX.get(str(grading.get("scale", "5")), 5)
 
 
 def convert_score(score: float | None, from_max: int, to_max: int) -> float | None:

@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { TelegramIcon } from "@/components/TelegramIcon";
 import { ErrorBox, Icon, Logo, Spinner } from "@/components/ui";
 import { t } from "@/i18n/uz";
 import { errMsg } from "@/lib/api";
@@ -246,6 +248,18 @@ export default function LoginPage() {
                 {!busy && <span className="transition-transform group-hover:translate-x-1">{Icon.arrow("h-5 w-5")}</span>}
               </button>
             </form>
+
+            <div className="my-5 flex items-center gap-3 text-sm text-ink-muted">
+              <span className="h-px flex-1 bg-slate-200" />
+              {t.register.or}
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
+            <Link
+              href="/register"
+              className="flex h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-[#229ED9]/30 bg-sky-50 text-base font-bold text-[#1A86BA] transition hover:border-[#229ED9] hover:bg-sky-100"
+            >
+              <TelegramIcon className="h-6 w-6 text-[#229ED9]" /> {t.register.cta}
+            </Link>
 
             <div className="mt-8 flex items-center justify-center gap-2.5 border-t border-slate-100 pt-6 text-ink-soft">
               <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">

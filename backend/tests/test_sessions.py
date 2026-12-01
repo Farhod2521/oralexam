@@ -111,32 +111,34 @@ async def test_full_flow_events_grade(client, world, login_as):
     r = await client.patch(f"/api/v1/events/{events[0]['id']}/label", headers=ht, json={"label": "false_positive"})
     assert r.status_code == 200
 
-    r = await client.put(f"/api/v1/sessions/{sid}/grade", headers=ht, json={"score": 80, "decision": "accepted"})
+    r = await client.put(f"/api/v1/sessions/{sid}/grade", headers=ht, json={"score": 4, "decision": "accepted"})
     assert r.status_code == 409  # hali tugamagan
 
     r = await client.post(f"/api/v1/sessions/{sid}/end", headers=ht)
     assert r.status_code == 200 and r.json()["status"] == "finished"
     assert r.json()["suspicion_score"] == 0.0  # yagona hodisa "xato signal"
 
-    r = await client.put(f"/api/v1/sessions/{sid}/grade", headers=ht, json={"score": 150, "decision": "accepted"})
+    r = await client.put(f"/api/v1/sessions/{sid}/grade", headers=ht, json={"score": 6, "decision": "accepted"})
     assert r.status_code == 400
+    r = await client.put(f"/api/v1/sessions/{sid}/grade", headers=ht, json={"score": 4.5, "decision": "accepted"})
+    assert r.status_code == 400  # 5 ballikda faqat butun baho
     r = await client.put(f"/api/v1/sessions/{sid}/grade", headers=ht,
-                         json={"score": 85, "decision": "accepted", "comment": "yaxshi"})
+                         json={"score": 4, "decision": "accepted", "comment": "yaxshi"})
     assert r.status_code == 200
 
     review = (await client.get(f"/api/v1/sessions/{sid}/review", headers=ht)).json()
-    assert review["grade"]["score"] == 85
+    assert review["grade"]["score"] == 4
     assert len(review["recordings"]) == 2
     assert review["markers"][0]["kind"] == "bookmark"
 
     # Baho: o'qituvchi ro'yxatida ham, o'quvchida ham ko'rinadi
     t_row = next(x for x in (await client.get("/api/v1/teacher/sessions?scope=all", headers=ht)).json() if x["id"] == str(sid))
-    assert t_row["grade_score"] == 85 and t_row["grade_scale_max"] == 100 and t_row["decision"] == "accepted"
+    assert t_row["grade_score"] == 4 and t_row["grade_scale_max"] == 5 and t_row["decision"] == "accepted"
     s_row = next(x for x in (await client.get("/api/v1/me/sessions", headers=hs)).json() if x["id"] == str(sid))
-    assert s_row["grade_score"] == 85 and s_row["grade_scale_max"] == 100
+    assert s_row["grade_score"] == 4 and s_row["grade_scale_max"] == 5
     assert s_row["decision"] is None  # ichki qaror o'quvchiga ko'rsatilmaydi
     # natija bekor qilinsa — o'quvchiga ball emas, "rejected" qarori boradi
-    r = await client.put(f"/api/v1/sessions/{sid}/grade", headers=ht, json={"score": 85, "decision": "rejected"})
+    r = await client.put(f"/api/v1/sessions/{sid}/grade", headers=ht, json={"score": 2, "decision": "rejected"})
     assert r.status_code == 200
     s_row = next(x for x in (await client.get("/api/v1/me/sessions", headers=hs)).json() if x["id"] == str(sid))
     assert s_row["grade_score"] is None and s_row["decision"] == "rejected"

@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     # Telegram: topshirilgan imtihon videosi shu chatlarga yuboriladi (bo'sh bo'lsa — o'chiq)
     telegram_bot_token: str = ""
     telegram_chat_ids: str = ""  # vergul bilan: 1858379541,123456789
+    # Bot webhook'i shu manzilga o'rnatiladi: <public_api_url>/api/v1/telegram/webhook
+    public_api_url: str = ""
 
 
 @lru_cache

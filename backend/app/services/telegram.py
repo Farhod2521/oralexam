@@ -39,6 +39,7 @@ TG_LIMIT = 49 * 1024 * 1024          # Bot API: 50 MB
 TARGET = 45 * 1024 * 1024            # siqishda mo'ljal (zaxira bilan)
 LINK_TTL_MIN = 7 * 24 * 60           # S3 presigned URL maksimumi — 7 kun
 SENT_KEY = "tg:sent:{}"
+MARK_UZ = {5: "a'lo", 4: "yaxshi", 3: "qoniqarli", 2: "qoniqarsiz", 1: "yomon"}
 DECISION_UZ = {"accepted": "✅ Qabul qilindi", "suspicious": "⚠️ Shubhali", "rejected": "❌ Bekor qilindi"}
 
 
@@ -97,7 +98,9 @@ def caption_for(s: ExamSession, grade: Grade | None, chapters: list[tuple[int, i
     if chapters:
         lines.append("📍 Savollar: " + "  ".join(f"{o + 1}) {_fmt_dur(ms / 1000) if ms else '0:00'}" for o, ms in chapters))
     if grade:
-        lines.append(f"⭐ Baho: <b>{grade.score:g}/{grade.scale_max}</b>  {DECISION_UZ.get(grade.decision.value, '')}")
+        word = MARK_UZ.get(int(grade.score), "") if grade.scale_max == 5 else ""
+        lines.append(f"⭐ Baho: <b>{grade.score:g}</b>" + (f" ({word})" if word else f"/{grade.scale_max}")
+                     + f"  {DECISION_UZ.get(grade.decision.value, '')}")
     if g:
         lines += ["", "#" + re.sub(r"\W+", "_", g.name.replace("‘", "").replace("'", "")).strip("_")]
     return "\n".join(lines)[:1024]

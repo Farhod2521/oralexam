@@ -321,10 +321,18 @@ export default function ReviewPage() {
   );
 }
 
+const MARK_ON: Record<number, string> = {
+  5: "bg-emerald-600 text-white ring-emerald-600",
+  4: "bg-teal-500 text-white ring-teal-500",
+  3: "bg-amber-400 text-ink ring-amber-400",
+  2: "bg-orange-500 text-white ring-orange-500",
+  1: "bg-red-600 text-white ring-red-600",
+};
+
 function GradeCard({ data, onSaved }: { data: ReviewData; onSaved: () => void }) {
   const toast = useToast();
   const mx = data.grading.scale_max;
-  const [score, setScore] = useState<string>(data.grade ? String(data.grade.score) : "");
+  const [score, setScore] = useState<string>(data.grade ? String(mx === 5 ? Math.round(data.grade.score) : data.grade.score) : "");
   const [decision, setDecision] = useState<Decision>(data.grade?.decision || "accepted");
   const [comment, setComment] = useState(data.grade?.comment || "");
   const [perQ, setPerQ] = useState<Record<string, string>>(data.grade?.per_question || {});
@@ -335,6 +343,7 @@ function GradeCard({ data, onSaved }: { data: ReviewData; onSaved: () => void })
   const save = async () => {
     setError("");
     const v = Number(score);
+    if (mx === 5 && ![1, 2, 3, 4, 5].includes(v)) return setError(t.review.pickMark);
     if (score === "" || Number.isNaN(v) || v < 0 || v > mx) return setError(`0 – ${mx}`);
     setBusy(true);
     try {
@@ -352,9 +361,32 @@ function GradeCard({ data, onSaved }: { data: ReviewData; onSaved: () => void })
     <Card>
       <CardHeader title={t.review.grade} actions={<Badge color="teal">{t.admin.scale(mx)}</Badge>} />
       <div className="space-y-4 p-4">
-        <Field label={`${t.review.score} (0–${mx})`}>
-          <Input type="number" min={0} max={mx} step={mx === 5 ? 1 : 0.5} value={score} onChange={(e) => setScore(e.target.value)} disabled={!canGrade} />
-        </Field>
+        {mx === 5 ? (
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-ink-soft">{t.review.mark}</span>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[5, 4, 3, 2, 1].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={!canGrade}
+                  onClick={() => setScore(String(m))}
+                  className={clsx(
+                    "flex flex-col items-center rounded-xl py-2 ring-1 transition disabled:opacity-50",
+                    score === String(m) ? MARK_ON[m] : "text-ink-soft ring-slate-200 hover:bg-slate-50",
+                  )}
+                >
+                  <span className="text-xl font-extrabold leading-none">{m}</span>
+                  <span className="mt-1 text-[10px] font-semibold leading-none">{t.review.markWord[m]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <Field label={`${t.review.score} (0–${mx})`}>
+            <Input type="number" min={0} max={mx} step={0.5} value={score} onChange={(e) => setScore(e.target.value)} disabled={!canGrade} />
+          </Field>
+        )}
         <div>
           <span className="mb-1.5 block text-sm font-medium text-ink-soft">{t.review.decision}</span>
           <div className="grid grid-cols-3 gap-1.5">

@@ -292,8 +292,23 @@ async def teacher_group_students(group_id: uuid.UUID, user: User = Depends(requi
     for u in students:
         s = sessions.get(u.id)
         out.append(GroupStudentOut.model_validate(u).model_copy(update={
-            "scheduled_at": s.scheduled_at if s else None, "session_status": s.status.value if s else None}))
+            "scheduled_at": s.scheduled_at if s else None, "session_status": s.status.value if s else None,
+            "telegram_linked": bool(u.telegram_id), "telegram_username": u.telegram_username}))
     return out
+
+
+@router.delete("/teacher/students/{student_id}/telegram")
+async def unlink_student_telegram(student_id: uuid.UUID, user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
+    """Talabaning Telegram bog'lanishini bekor qilish (boshqa odam bog'lab olgan bo'lsa)."""
+    st = await db.get(User, student_id)
+    if not st or st.role != Role.student:
+        raise not_found("Talaba")
+    old = st.telegram_id
+    st.telegram_id = None
+    st.telegram_username = None
+    await audit(db, "telegram_unlinked", actor_id=user.id, entity_type="user", entity_id=st.id, data={"telegram_id": old})
+    await db.commit()
+    return {"ok": True}
 
 
 @router.get("/teacher/students", response_model=list[UserBrief])
@@ -703,6 +718,8 @@ async def grade_session(
         raise conflict("Faqat tugagan suhbatni baholash mumkin")
     grading = await get_setting(db, "grading")
     mx = scale_max(grading)
+    if mx == 5 and (body.score != int(body.score) or not 1 <= body.score <= 5):
+        raise bad_request("Baho 1, 2, 3, 4 yoki 5 bo'lishi kerak")
     if body.score > mx:
         raise bad_request(f"Ball 0 dan {mx} gacha bo'lishi kerak")
     g = s.grade

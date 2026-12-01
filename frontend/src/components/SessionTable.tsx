@@ -83,7 +83,9 @@ export function GradeBadge({ s, student, size = "md" }: { s: ExamSession; studen
         title={!student && s.decision ? t.decision[s.decision] : undefined}
       >
         {fmtNum(s.grade_score)}
-        <span className={clsx("font-semibold opacity-60", big ? "text-sm" : "text-xs")}>/ {s.grade_scale_max}</span>
+        <span className={clsx("font-semibold opacity-60", big ? "text-sm" : "text-xs")}>
+          {s.grade_scale_max === 5 ? `· ${t.review.markWord[Math.round(s.grade_score)] ?? ""}` : `/ ${s.grade_scale_max}`}
+        </span>
       </span>
       {!student && s.decision && s.decision !== "accepted" && (
         <span className={clsx("text-[11px] font-semibold", s.decision === "suspicious" ? "text-amber-600" : "text-red-600")}>

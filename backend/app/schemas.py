@@ -76,6 +76,8 @@ class UserBrief(ORM):
 class GroupStudentOut(UserBrief):
     scheduled_at: datetime | None = None
     session_status: str | None = None
+    telegram_linked: bool = False
+    telegram_username: str | None = None
 
 
 class TokenOut(BaseModel):
