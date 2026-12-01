@@ -65,7 +65,7 @@ async def test_credentials_zip_and_restore(client, world, login_as, tmp_path):
 
     import argparse
     from scripts import restore_passwords
-    await restore_passwords.main(argparse.Namespace(files=[str(path)], reset_missing=False, groups=None))
+    await restore_passwords.main(argparse.Namespace(files=[str(path)], reset_missing=False, groups=None, reset_groups=None))
 
     r = await client.get("/api/v1/teacher/groups/credentials.zip", headers=await login_as("t1"))
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
@@ -83,3 +83,15 @@ async def test_credentials_zip_and_restore(client, world, login_as, tmp_path):
     assert r.status_code == 200, r.text
     async with SessionLocal() as db:
         assert (await db.get(User, world["s1"].id)).plain_password is None
+
+
+@pytest.mark.asyncio
+async def test_reset_groups_gives_6_digit_passwords(world):
+    import argparse
+    import re
+    from scripts import restore_passwords
+    await restore_passwords.main(argparse.Namespace(files=[], reset_missing=False, groups=None, reset_groups="11-a"))
+    async with SessionLocal() as db:
+        for key in ("s1", "s2"):
+            u = await db.get(User, world[key].id)
+            assert re.fullmatch(r"[1-9]\d{5}", u.plain_password)

@@ -7,8 +7,11 @@ mos kelmasa (talaba parolni almashtirgan bo'lsa) yozilmaydi.
     docker compose -f docker-compose.prod.yml exec backend \
       python -m scripts.restore_passwords /tmp/kuchkarov_students_logins.xlsx /tmp/biao26_logins.xlsx
 
-Excel'i yo'qolgan talabalarga yangi parol berish (ESKI PAROL ISHLAMAY QOLADI):
+Excel'i yo'qolgan talabalarga yangi 6 xonali parol berish (ESKI PAROL ISHLAMAY QOLADI):
     ... python -m scripts.restore_passwords --reset-missing --groups "BIAo'-26"
+
+Guruhdagi BARCHA talabalarga yangi 6 xonali parol berish (saqlangan bo'lsa ham):
+    ... python -m scripts.restore_passwords --reset-groups "BIAo'-26"
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ import re
 from openpyxl import load_workbook
 from sqlalchemy import func, select
 
-from app.core.security import generate_password, hash_password, verify_password
+from app.core.security import generate_student_password, hash_password, verify_password
 from app.db import SessionLocal
 from app.models import Group, Role, User
 from app.services.audit import audit
@@ -64,14 +67,17 @@ async def main(args: argparse.Namespace) -> None:
                     wrong += 1
                     print(f"! {login}: parol mos kelmadi (talaba almashtirgan bo'lishi mumkin)")
 
-        if args.reset_missing:
-            stmt = select(User).where(User.role == Role.student, User.plain_password.is_(None))
-            if args.groups:
-                wanted = {group_key(x) for x in args.groups.split(",") if x.strip()}
+        if args.reset_missing or args.reset_groups:
+            stmt = select(User).where(User.role == Role.student)
+            if not args.reset_groups:
+                stmt = stmt.where(User.plain_password.is_(None))
+            names = args.reset_groups or args.groups
+            if names:
+                wanted = {group_key(x) for x in names.split(",") if x.strip()}
                 ids = [g.id for g in (await db.execute(select(Group))).scalars().all() if group_key(g.name) in wanted]
                 stmt = stmt.where(User.group_id.in_(ids))
             for u in (await db.execute(stmt.order_by(User.full_name))).scalars().all():
-                pw = generate_password()
+                pw = generate_student_password()
                 u.password_hash = hash_password(pw)
                 u.plain_password = pw
                 reset += 1
@@ -87,7 +93,8 @@ if __name__ == "__main__":
     p.add_argument("files", nargs="*", help="skriptlar chiqargan *_logins.xlsx fayllar")
     p.add_argument("--reset-missing", action="store_true", help="paroli saqlanmagan o'quvchilarga yangi parol berish")
     p.add_argument("--groups", help="--reset-missing faqat shu guruhlar uchun (vergul bilan)")
+    p.add_argument("--reset-groups", help="shu guruhlardagi barcha talabalarga yangi parol (vergul bilan)")
     a = p.parse_args()
-    if not a.files and not a.reset_missing:
-        p.error("fayl yoki --reset-missing kerak")
+    if not a.files and not a.reset_missing and not a.reset_groups:
+        p.error("fayl, --reset-missing yoki --reset-groups kerak")
     asyncio.run(main(a))

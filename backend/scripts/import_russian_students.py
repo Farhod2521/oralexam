@@ -21,7 +21,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 from sqlalchemy import func, select
 
-from app.core.security import generate_password, hash_password
+from app.core.security import generate_student_password, hash_password
 from app.db import SessionLocal
 from app.models import Group, Role, User
 from app.services.audit import audit
@@ -90,7 +90,7 @@ async def main(path: str) -> None:
             login = r["username"] or f"ru-student-{created + 1}"
             while (await db.execute(select(User.id).where(func.lower(User.username) == login.casefold()))).scalar_one_or_none():
                 login += "-2"
-            password = r["password"] or generate_password()
+            password = r["password"] or generate_student_password()
             u = User(role=Role.student, username=login, full_name=name, group_id=g.id,
                      password_hash=hash_password(password), must_change_password=False, plain_password=password)
             db.add(u); created += 1

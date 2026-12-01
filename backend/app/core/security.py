@@ -27,6 +27,15 @@ def generate_password(length: int = 8) -> str:
     return "".join(secrets.choice(_PW_ALPHABET) for _ in range(length))
 
 
+def generate_student_password() -> str:
+    """O'quvchilar uchun oddiy 6 xonali raqamli parol (0 bilan boshlanmaydi)."""
+    return str(secrets.randbelow(900000) + 100000)
+
+
+def password_for(role) -> str:
+    return generate_student_password() if getattr(role, "value", role) == "student" else generate_password()
+
+
 def create_access_token(user_id: uuid.UUID, role: str, must_change: bool) -> str:
     now = utcnow()
     payload = {

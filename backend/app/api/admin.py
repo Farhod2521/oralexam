@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import session_out, ticket_out
 from app.core.errors import bad_request, conflict, not_found
-from app.core.security import generate_password, hash_password
+from app.core.security import hash_password, password_for
 from app.db import get_db
 from app.deps import client_ip, require_admin
 from app.models import (
@@ -255,7 +255,7 @@ async def create_user(body: UserCreate, request: Request, admin: User = Depends(
         username = body.username
     else:
         username = await _unique_username(db, excel_io.slug_username(body.full_name), set())
-    password = body.password or generate_password()
+    password = body.password or password_for(body.role)
     u = User(
         role=body.role, username=username, phone=phone, full_name=body.full_name.strip(), group_id=body.group_id,
         password_hash=await asyncio.to_thread(hash_password, password),
@@ -345,7 +345,7 @@ async def _reset(db: AsyncSession, users: list[User]) -> list[dict]:
     force = await _force_change(db)
     rows = []
     for u in users:
-        pw = generate_password()
+        pw = password_for(u.role)
         u.password_hash = await asyncio.to_thread(hash_password, pw)
         u.must_change_password = force
         u.plain_password = pw if u.role == Role.student else None
@@ -471,7 +471,7 @@ async def import_users(
         if phone:
             phones_seen.add(phone)
         group = await _group_by_name(db, r["group"], group_cache)
-        pw = generate_password()
+        pw = password_for(r["role"])
         u = User(
             role=Role(r["role"]), username=username, phone=phone, full_name=r["full_name"],
             group_id=group.id if group else None,
