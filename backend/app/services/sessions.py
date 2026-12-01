@@ -11,12 +11,15 @@ from app.config import settings
 from app.core.errors import AppError, forbidden, not_found
 from app.models import (
     ExamSession,
+    Marker,
+    MarkerKind,
     ProctorEvent,
     Recording,
     RecordingKind,
     RecordingStatus,
     Role,
     SessionCheck,
+    SessionQuestion,
     SessionStatus,
     User,
 )
@@ -177,3 +180,35 @@ async def refresh_review_ready(db: AsyncSession, s: ExamSession) -> None:
     if s.review_ready and not was_ready and settings.telegram_bot_token and settings.telegram_chat_ids:
         # Yozuvlar tayyor — videoni Telegram'ga yuborish (commit'dan keyin bajarilishi uchun kechiktirib)
         await enqueue("telegram_send_session", str(s.id), defer_s=15)
+
+
+# ---------------- Savol bo'limlari (video "chapter"lari) ----------------
+async def question_markers(db: AsyncSession, s: ExamSession) -> list[tuple[int, Marker]]:
+    """Savol markerlari (savol tartibi, marker) — vaqt bo'yicha, har bir savol uchun birinchisi."""
+    order = {q.id: q.order for q in s.questions}
+    rows = (await db.execute(
+        select(Marker).where(Marker.session_id == s.id, Marker.kind == MarkerKind.question).order_by(Marker.at)
+    )).scalars().all()
+    seen: set[int] = set()
+    out = []
+    for m in rows:
+        o = order.get(m.question_id)
+        if o is None or o in seen:
+            continue
+        seen.add(o)
+        out.append((o, m))
+    return out
+
+
+async def start_question(db: AsyncSession, s: ExamSession, question: SessionQuestion, user_id: uuid.UUID) -> Marker:
+    """Savol boshlanganini belgilaydi; shu savol uchun marker bo'lsa — o'shani qaytaradi (takrorlanmaydi)."""
+    existing = (await db.execute(
+        select(Marker).where(Marker.session_id == s.id, Marker.kind == MarkerKind.question,
+                             Marker.question_id == question.id).order_by(Marker.at).limit(1)
+    )).scalar_one_or_none()
+    if existing:
+        return existing
+    m = Marker(session_id=s.id, kind=MarkerKind.question, question_id=question.id, created_by=user_id, at=utcnow())
+    db.add(m)
+    await db.flush()
+    return m

@@ -29,7 +29,8 @@ from app.core.redis import get_redis
 from app.db import SessionLocal
 from app.models import ExamSession, Grade, Recording, RecordingKind, RecordingStatus
 from app.services import storage
-from app.utils import as_utc
+from app.services.sessions import question_markers
+from app.utils import as_utc, ms_between
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ def _risk(score: float) -> str:
     return "🟢" if score < 30 else ("🟡" if score < 60 else "🔴")
 
 
-def caption_for(s: ExamSession, grade: Grade | None) -> str:
+def caption_for(s: ExamSession, grade: Grade | None, chapters: list[tuple[int, int]] | None = None) -> str:
     e = html.escape
     st, g = s.student, s.student.group
     lines = ["🎓 <b>Imtihon topshirildi</b>", ""]
@@ -93,6 +94,8 @@ def caption_for(s: ExamSession, grade: Grade | None) -> str:
     if start and end:
         lines.append(f"⏱ Davomiyligi: {_fmt_dur((end - start).total_seconds())}")
     lines.append(f"🛡 Shubha balli: {_risk(s.suspicion_score)} {round(s.suspicion_score)}")
+    if chapters:
+        lines.append("📍 Savollar: " + "  ".join(f"{o + 1}) {_fmt_dur(ms / 1000) if ms else '0:00'}" for o, ms in chapters))
     if grade:
         lines.append(f"⭐ Baho: <b>{grade.score:g}/{grade.scale_max}</b>  {DECISION_UZ.get(grade.decision.value, '')}")
     if g:
@@ -193,7 +196,8 @@ async def send_session(session_id: str, force: bool = False) -> str:
             select(Recording).where(Recording.session_id == s.id, Recording.status == RecordingStatus.complete)
             .order_by(Recording.part)
         )).scalars().all()
-        caption = caption_for(s, grade)
+        chapters = [(o, max(0, ms_between(s.recording_started_at, m.at) or 0)) for o, m in await question_markers(db, s)]
+        caption = caption_for(s, grade, chapters)
     parts = [r for r in recs if r.kind == RecordingKind.composite] or [r for r in recs if r.kind == RecordingKind.student_cam]
 
     if not parts:

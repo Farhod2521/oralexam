@@ -35,6 +35,8 @@ interface StateResp {
   status: string;
   teacher_connected: boolean;
   recording_started_at: string | null;
+  current_question?: number | null;
+  started_questions?: number[];
 }
 
 function RoomInner() {
@@ -136,6 +138,9 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
   const ticketLabel = session.ticket ? (session.ticket.reserve ? t.ticket.reserveN(session.ticket.number) : t.ticket.ticketN(session.ticket.number)) : "";
   const [now, setNow] = useState(serverNow());
   const [finishing, setFinishing] = useState(false);
+  const [qBusy, setQBusy] = useState(false);
+  const lastQStart = useRef(0);
+  const autoQ = useRef(false);
   const lastAlertRef = useRef<string>("");
 
   const phase: "waiting" | "exam" | "ended" =
@@ -158,6 +163,25 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
     const iv = setInterval(pollState, 3000);
     return () => clearInterval(iv);
   }, [pollState]);
+
+  // ---- savollar: qaysi savolga javob berilayotgani (videoda "bo'lim" belgisi bo'ladi) ----
+  useEffect(() => {
+    if (typeof state.current_question === "number") setActiveQ(state.current_question);
+  }, [state.current_question]);
+  const startQuestion = useCallback(async (i: number, silent = false) => {
+    setQBusy(true);
+    try {
+      const r = await api<{ current_question: number | null; started_questions: number[] }>(`/sessions/${session.id}/question-start`, { body: { index: i } });
+      setState((s) => ({ ...s, ...r }));
+      setActiveQ(r.current_question);
+      lastQStart.current = serverNow();
+      publish(room, TOPIC_PROCTOR, { kind: "question_started", index: i });
+    } catch (e) {
+      if (!silent) alert(errMsg(e));
+    } finally {
+      setQBusy(false);
+    }
+  }, [session.id, room]);
 
   useEffect(() => {
     const iv = setInterval(() => setNow(serverNow()), 500);
@@ -384,6 +408,23 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
     ? Math.max(0, session.duration_min * 60000 - (now - new Date(state.recording_started_at).getTime())) : null;
   const teacherTrack = teacherTracks[0];
 
+  // Suhbat boshlanganda birinchi savol avtomatik boshlanadi (hali hech biri belgilanmagan bo'lsa)
+  useEffect(() => {
+    if (phase !== "exam" || !hasQ || autoQ.current || state.current_question !== null) return;
+    autoQ.current = true;
+    void startQuestion(0, true);
+  }, [phase, hasQ, state.current_question, startQuestion]);
+  const nextBar = phase === "exam" && hasQ && activeQ !== null ? (
+    <NextQuestionBar
+      active={activeQ}
+      total={ticketQs.length}
+      busy={qBusy}
+      cooldown={now - lastQStart.current < 3000}
+      teacherless={session.teacherless}
+      onNext={() => startQuestion(activeQ + 1)}
+    />
+  ) : null;
+
   useEffect(() => {
     if (!session.teacherless || phase !== "exam" || teacherlessRemaining === null || teacherlessRemaining > 0 || finishing) return;
     void finishTeacherless();
@@ -409,7 +450,9 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
       {/* Asosiy oyna: o'qituvchi */}
       {phase === "exam" && (
         <div className={clsx("fixed inset-0", hasQ && "lg:right-[400px]")}>
-          {teacherTrack ? (
+          {session.teacherless ? (
+            <TeacherlessStage name={session.teacher.full_name} />
+          ) : teacherTrack ? (
             <VideoTrack trackRef={teacherTrack} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-4 text-slate-300">
@@ -456,10 +499,11 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
             </div>
             <span className="shrink-0 whitespace-nowrap rounded-full bg-brand-600 px-3.5 py-1.5 text-sm font-extrabold text-white">{ticketLabel}</span>
           </div>
+          {nextBar && <div className="border-b border-slate-100 px-5 py-4">{nextBar}</div>}
           {/* pastki qism (o'z videosi + ko'rsatkichlar) uchun joy aside padding'ida — ro'yxat ular ostiga kirmaydi */}
           <ol className="flex-1 space-y-3 overflow-y-auto px-5 py-5">
             {ticketQs.map((q, i) => (
-              <QuestionItem key={i} n={i + 1} text={q} active={activeQ === i} />
+              <QuestionItem key={i} n={i + 1} text={q} active={activeQ === i} done={activeQ !== null && i < activeQ} />
             ))}
           </ol>
         </aside>
@@ -486,7 +530,7 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
             {sheetOpen ? (
               <ol className="mt-3 max-h-[55vh] space-y-2.5 overflow-y-auto pb-1">
                 {ticketQs.map((q, i) => (
-                  <QuestionItem key={i} n={i + 1} text={q} active={activeQ === i} compact />
+                  <QuestionItem key={i} n={i + 1} text={q} active={activeQ === i} done={activeQ !== null && i < activeQ} compact />
                 ))}
               </ol>
             ) : (
@@ -497,6 +541,7 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
                 <span className="mt-1 block text-xs font-semibold text-brand-600">{t.room.showAll} ({ticketQs.length})</span>
               </button>
             )}
+            {nextBar && <div className="mt-3">{nextBar}</div>}
           </div>
         </div>
       )}
@@ -552,10 +597,10 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
       {phase === "waiting" && (
         <div className="mx-auto mt-8 max-w-xl px-4 pb-12 text-center">
           <div className="mb-2 flex items-center justify-center gap-3">
-            {conn !== ConnectionState.Connected ? <Spinner className="h-5 w-5 text-brand-600" /> : <span className={clsx("h-3 w-3 rounded-full", teacherOnline ? "bg-emerald-500" : "animate-pulse2 bg-amber-400")} />}
-            <h1 className="text-2xl font-extrabold text-ink">{conn !== ConnectionState.Connected ? t.room.connecting : teacherOnline ? t.room.teacherOnline : t.room.waitingTitle}</h1>
+            {conn !== ConnectionState.Connected ? <Spinner className="h-5 w-5 text-brand-600" /> : <span className={clsx("h-3 w-3 rounded-full", teacherOnline || session.teacherless ? "bg-emerald-500" : "animate-pulse2 bg-amber-400")} />}
+            <h1 className="text-2xl font-extrabold text-ink">{conn !== ConnectionState.Connected ? t.room.connecting : session.teacherless ? t.room.teacherlessTitle : teacherOnline ? t.room.teacherOnline : t.room.waitingTitle}</h1>
           </div>
-          <p className="text-ink-soft">{t.room.waitingText}</p>
+          <p className="text-ink-soft">{session.teacherless ? t.room.teacherlessWaiting : t.room.waitingText}</p>
           <p className="mt-2 text-sm text-ink-muted">{session.subject} · {session.teacher.full_name}</p>
           {hasQ && (
             <div className="mt-6 rounded-3xl border border-brand-200 bg-white p-5 text-left shadow-sm">
@@ -592,28 +637,77 @@ function fullscreenSupported(): boolean {
   return typeof document !== "undefined" && !!document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === "function";
 }
 
-function QuestionItem({ n, text, active, compact }: { n: number; text: string; active: boolean; compact?: boolean }) {
+function QuestionItem({ n, text, active, done, compact }: { n: number; text: string; active: boolean; done?: boolean; compact?: boolean }) {
   return (
     <li
       className={clsx(
         "flex gap-3 rounded-2xl border transition-colors",
         compact ? "p-3" : "p-4",
-        active ? "border-brand-400 bg-brand-50 ring-2 ring-brand-200" : "border-slate-200 bg-white",
+        active ? "border-brand-400 bg-brand-50 ring-2 ring-brand-200" : done ? "border-slate-200 bg-slate-50 opacity-70" : "border-slate-200 bg-white",
       )}
     >
       <span
         className={clsx(
           "grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold",
-          active ? "bg-brand-600 text-white" : "bg-slate-100 text-ink-soft",
+          active ? "bg-brand-600 text-white" : done ? "bg-emerald-500 text-white" : "bg-slate-100 text-ink-soft",
         )}
       >
-        {n}
+        {done ? "✓" : n}
       </span>
       <span className="min-w-0">
         {active && <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-brand-600">{t.room.current}</span>}
+        {done && <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-emerald-600">{t.room.answered}</span>}
         <span className={clsx("block leading-relaxed text-ink", compact ? "text-[14px]" : "text-[15px]", active && "font-semibold")}>{text}</span>
       </span>
     </li>
+  );
+}
+
+function NextQuestionBar({ active, total, busy, cooldown, teacherless, onNext }: {
+  active: number; total: number; busy: boolean; cooldown: boolean; teacherless: boolean; onNext: () => void;
+}) {
+  const last = active >= total - 1;
+  return (
+    <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-3">
+      <div className="flex items-center gap-2 text-[13px] font-bold text-brand-800">
+        <span className="h-2.5 w-2.5 animate-pulse2 rounded-full bg-red-500" />
+        {t.room.nowAnswering(active + 1, total)}
+      </div>
+      {last ? (
+        <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">{teacherless ? t.room.lastQuestionTl : t.room.lastQuestion}</p>
+      ) : (
+        <Button className="mt-2.5 w-full whitespace-normal py-2.5 text-left leading-snug" loading={busy} disabled={cooldown} onClick={onNext}>
+          ✓ {t.room.doneNext(active + 1, active + 2)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** O'qituvchisiz rejim: o'qituvchi "online", ostida o'quvchiga qisqa tushuntirish. */
+function TeacherlessStage({ name }: { name: string }) {
+  const initials = name.split(" ").map((p) => p[0]).slice(0, 2).join("");
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-start gap-4 overflow-y-auto px-4 pb-56 pt-28 text-slate-200 lg:justify-center lg:pb-10 lg:pt-10">
+      <div className="relative">
+        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-slate-800 text-3xl font-bold sm:h-28 sm:w-28 sm:text-4xl">{initials}</div>
+        <span className="absolute bottom-1.5 right-1.5 h-5 w-5 rounded-full bg-emerald-500 ring-4 ring-slate-950" />
+      </div>
+      <div className="text-center">
+        <div className="text-lg font-bold text-white">{name}</div>
+        <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-bold text-emerald-300 ring-1 ring-emerald-400/30">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" /> {t.room.online}
+        </span>
+      </div>
+      <div className="w-full max-w-md rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10 sm:p-5">
+        <div className="mb-2.5 flex items-center gap-2 text-sm font-bold text-amber-300">🤖 {t.room.teacherlessNoticeTitle}</div>
+        <ul className="space-y-1.5 text-[13px] leading-snug text-slate-300 sm:text-sm">
+          {t.room.teacherlessNotice.map((x, i) => (
+            <li key={i} className="flex gap-2"><span className="text-emerald-400">•</span><span>{x}</span></li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 

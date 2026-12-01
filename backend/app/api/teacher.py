@@ -56,6 +56,7 @@ from app.services import tickets as tickets_svc
 from app.services.audit import audit
 from app.services.group_schedule import credentials_zip, group_students, latest_sessions, now_stamp, schedule_group
 from app.services.sessions import (
+    start_question,
     close_open_events,
     load_session,
     recompute_score,
@@ -536,11 +537,14 @@ async def add_marker(
 ):
     s = await load_session(db, session_id, user)
     if body.kind == "question":
-        if not body.question_id or not any(q.id == body.question_id for q in s.questions):
+        q = next((x for x in s.questions if x.id == body.question_id), None) if body.question_id else None
+        if not q:
             raise bad_request("Savol topilmadi")
-    m = Marker(session_id=s.id, kind=MarkerKind(body.kind), question_id=body.question_id, note=body.note,
-               created_by=user.id, at=utcnow())
-    db.add(m)
+        m = await start_question(db, s, q, user.id)  # shu savol avval boshlangan bo'lsa — o'sha vaqt qoladi
+    else:
+        m = Marker(session_id=s.id, kind=MarkerKind(body.kind), question_id=body.question_id, note=body.note,
+                   created_by=user.id, at=utcnow())
+        db.add(m)
     await db.commit()
     return MarkerOut(id=m.id, kind=m.kind, question_id=m.question_id, at=m.at,
                      offset_ms=ms_between(s.recording_started_at, m.at), note=m.note)

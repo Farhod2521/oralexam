@@ -122,6 +122,8 @@ function LiveInner({ session, refresh, observer }: { session: ExamSession; refre
     }
   };
   const [asked, setAsked] = useState<Record<string, number>>({});
+  const questionsRef = useRef<Question[] | undefined>(undefined);
+  questionsRef.current = questions;
   const [shownQ, setShownQ] = useState<string | null>(null);
   const [notes, setNotes] = useState<string>("");
   const [notesState, setNotesState] = useState<"idle" | "saving" | "saved">("idle");
@@ -170,6 +172,11 @@ function LiveInner({ session, refresh, observer }: { session: ExamSession; refre
       if (!m) return;
       if (m.kind === "status") setSt({ level: m.level, gaze: m.gaze, faces: m.faces, fullscreen: m.fullscreen, camera: m.camera, mic: m.mic, at: Date.now() });
       else if (m.kind === "score") setScore(m.value);
+      else if (m.kind === "question_started") {
+        // o'quvchi o'zi keyingi savolni boshladi — ro'yxatda belgilanadi
+        const q = questionsRef.current?.find((x) => x.order === m.index);
+        if (q) setAsked((a) => (a[q.id] ? a : { ...a, [q.id]: serverNow() }));
+      }
       else if (m.kind === "event_start" || m.kind === "event_instant") {
         const ev = m.ev;
         setFeed((f) => ({ ...f, [ev.id]: { id: ev.id, type: ev.type, severity: ev.severity, direction: ev.direction, startedAt: ev.startedAt, endedAt: ev.endedAt ?? null, thumb: m.thumb } }));

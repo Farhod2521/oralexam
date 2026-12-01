@@ -4,6 +4,7 @@ import json
 import uuid
 from datetime import timedelta
 
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +30,8 @@ from app.services import presence, storage
 from app.services import tickets as tickets_svc
 from app.services.audit import audit
 from app.services.sessions import (
+    question_markers,
+    start_question,
     ACTIVE_STATUSES,
     can_enter,
     get_checks,
@@ -123,7 +126,10 @@ async def choose_ticket(
 async def session_state(session_id: uuid.UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Kutish xonasi va o'qituvchi ro'yxati uchun yengil holat so'rovi."""
     s = await load_session(db, session_id, user)
+    started = await question_markers(db, s)
     return {
+        "current_question": started[-1][0] if started else None,
+        "started_questions": [o for o, _ in started],
         "status": s.status.value,
         "student_connected": s.student_connected,
         "teacher_connected": s.teacher_connected,
@@ -380,3 +386,26 @@ async def upload_screenshot(
     ev.screenshot_key = key
     await db.commit()
     return {"ok": True}
+
+
+class QuestionStartIn(BaseModel):
+    index: int = Field(ge=0, le=100)
+
+
+@router.post("/sessions/{session_id}/question-start")
+async def student_question_start(
+    session_id: uuid.UUID, body: QuestionStartIn,
+    user: User = Depends(require_student), db: AsyncSession = Depends(get_db),
+):
+    """O'quvchi N-savolga javob berishni boshladi — videoda shu vaqtga "bo'lim" belgisi qo'yiladi."""
+    s = await load_session(db, session_id, user)
+    if s.status != SessionStatus.in_progress:
+        raise conflict("Suhbat jarayonda emas")
+    q = next((x for x in s.questions if x.order == body.index), None)
+    if not q:
+        raise bad_request("Savol topilmadi")
+    m = await start_question(db, s, q, user.id)
+    await db.commit()
+    started = await question_markers(db, s)
+    return {"current_question": started[-1][0] if started else None, "started_questions": [o for o, _ in started],
+            "offset_ms": ms_between(s.recording_started_at, m.at)}

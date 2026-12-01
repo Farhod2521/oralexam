@@ -50,6 +50,18 @@ export default function ReviewPage() {
     rec?.duration_ms ||
     Math.max(...allEvents.map((e) => (e.offset_ms ?? 0) + e.duration_ms), s.ended_at && s.recording_started_at ? new Date(s.ended_at).getTime() - new Date(s.recording_started_at).getTime() : 0, 60000);
 
+  // Savol bo'limlari (YouTube "chapter"lari kabi): har bir savol boshlangan vaqt va davomiyligi
+  const qById = Object.fromEntries(data.questions.map((q) => [q.id, q]));
+  const chapterStarts: { q: (typeof data.questions)[number]; start: number }[] = [];
+  const seenQ = new Set<string>();
+  for (const m of markers.filter((x) => x.kind === "question" && x.question_id && x.offset_ms !== null).sort((x, y) => x.offset_ms! - y.offset_ms!)) {
+    const q = qById[m.question_id!];
+    if (!q || seenQ.has(q.id)) continue;
+    seenQ.add(q.id);
+    chapterStarts.push({ q, start: Math.max(0, m.offset_ms!) });
+  }
+  const chapters = chapterStarts.map((c, i) => ({ ...c, end: chapterStarts[i + 1]?.start ?? durationMs }));
+
   const seek = (ms: number) => {
     const v = videoRef.current;
     if (v) {
@@ -148,6 +160,37 @@ export default function ReviewPage() {
             </div>
             <div className="px-4 pb-4 pt-8">
               <Timeline durationMs={durationMs} events={allEvents} markers={markers} questions={data.questions} currentMs={cur} onSeek={seek} />
+            </div>
+            <div className="border-t border-slate-100 px-4 py-4">
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-ink">📍 {t.review.chapters}</div>
+              {chapters.length ? (
+                <ol className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+                  {chapters.map((c) => {
+                    const on = cur >= c.start && cur < c.end;
+                    return (
+                      <li key={c.q.id}>
+                        <button
+                          type="button"
+                          onClick={() => seek(c.start)}
+                          className={clsx(
+                            "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition hover:border-brand-300 hover:bg-brand-50/50",
+                            on ? "border-brand-400 bg-brand-50 ring-2 ring-brand-200" : "border-slate-200",
+                          )}
+                        >
+                          <span className={clsx("shrink-0 rounded-lg px-2 py-1 font-mono text-xs font-bold text-white", on ? "bg-brand-600" : "bg-slate-900")}>▶ {fmtOffset(c.start)}</span>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-bold text-ink">{t.review.chapterN(c.q.order + 1)}</span>
+                            <span className="line-clamp-2 text-xs leading-snug text-ink-muted">{c.q.text}</span>
+                            <span className="mt-1 block text-[11px] text-ink-muted">⏱ {fmtDuration(Math.max(0, c.end - c.start))} {t.review.chapterLasted}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <div className="text-sm text-ink-muted">{t.review.chaptersEmpty}</div>
+              )}
             </div>
           </Card>
 

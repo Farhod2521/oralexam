@@ -37,7 +37,8 @@ export type ProctorMsg =
   | { kind: "event_end"; ev: ProctorEvent }
   | { kind: "event_instant"; ev: ProctorEvent; thumb?: string }
   | { kind: "status"; level: Level; gaze: string; faces: number; fullscreen: boolean; camera: boolean; mic: boolean }
-  | { kind: "score"; value: number };
+  | { kind: "score"; value: number }
+  | { kind: "question_started"; index: number };
 
 export type TeacherMsg =
   | { kind: "warning"; text: string }
