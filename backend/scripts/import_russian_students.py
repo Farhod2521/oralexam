@@ -92,7 +92,7 @@ async def main(path: str) -> None:
                 login += "-2"
             password = r["password"] or generate_password()
             u = User(role=Role.student, username=login, full_name=name, group_id=g.id,
-                     password_hash=hash_password(password), must_change_password=False)
+                     password_hash=hash_password(password), must_change_password=False, plain_password=password)
             db.add(u); created += 1
             credentials.append({"full_name": name, "group": g.name, "role": "student", "username": login, "password": password, "phone": ""})
         await audit(db, "russian_students_imported", data={"rows": len(rows), "created": created})

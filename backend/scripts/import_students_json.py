@@ -159,6 +159,9 @@ async def main(args: argparse.Namespace) -> None:
     report: list[tuple[str, str, str, str, str]] = []  # guruh, fio, login, parol, holat
     plan: list[tuple[str, str, str, str]] = []  # guruh, fio, vaqt, holat
 
+    made = "yaratiladi (dry-run)" if args.dry_run else "yaratildi"
+    if args.dry_run:
+        print("*** DRY-RUN: faqat ko'rsatiladi, bazaga hech narsa YOZILMAYDI ***\n")
     async with SessionLocal() as db:
         all_groups = (await db.execute(select(Group))).scalars().all()
         groups_by_key = {group_key(g.name): g for g in all_groups}
@@ -177,7 +180,7 @@ async def main(args: argparse.Namespace) -> None:
                 db.add(g)
                 await db.flush()
                 groups_by_key[group_key(g.name)] = g
-                print(f"+ Guruh yaratildi: {g.name} ({lang})")
+                print(f"+ Guruh {made}: {g.name} ({lang})")
             else:
                 note = "" if g.name == gs["name"] else f" (JSON'da: {gs['name']})"
                 if g.language != lang:
@@ -203,12 +206,12 @@ async def main(args: argparse.Namespace) -> None:
                     login = f"{base_login(name, seq)}-{suffix}"
                 pw = new_password()
                 u = User(role=Role.student, username=login, full_name=name, group_id=g.id,
-                         password_hash=hash_password(pw), must_change_password=False)
+                         password_hash=hash_password(pw), must_change_password=False, plain_password=pw)
                 db.add(u)
                 await db.flush()
                 by_name[name_key(name)] = u
                 users.append(u)
-                report.append((g.name, name, login, pw, "yaratildi"))
+                report.append((g.name, name, login, pw, made))
                 new_creds.append({"full_name": name, "role": "student", "group": g.name,
                                   "username": login, "password": pw, "phone": ""})
             resolved.append((g, users))
@@ -253,7 +256,7 @@ async def main(args: argparse.Namespace) -> None:
                                 data={"source": "import_students_json", "group": g.name, "student": u.username,
                                       "scheduled_at": at.isoformat()})
                     sessions_created += 1
-                    plan.append((g.name, u.full_name, show(at), "yaratildi"))
+                    plan.append((g.name, u.full_name, show(at), made))
 
         if args.dry_run:
             await db.rollback()

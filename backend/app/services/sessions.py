@@ -75,7 +75,9 @@ def can_enter(s: ExamSession) -> bool:
         # Teacherless rejim faqat aniq vaqt oynasi bilan ochiladi.
         if not start or not end:
             return False
-        return start <= now < end
+        # Har bir talaba o'z vaqti (slot)dan join_early_minutes oldin kira oladi, oyna tugaguncha.
+        slot = as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
+        return max(start, slot) <= now < end
     return now >= as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
 
 

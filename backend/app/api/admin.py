@@ -260,6 +260,7 @@ async def create_user(body: UserCreate, request: Request, admin: User = Depends(
         role=body.role, username=username, phone=phone, full_name=body.full_name.strip(), group_id=body.group_id,
         password_hash=await asyncio.to_thread(hash_password, password),
         must_change_password=await _force_change(db),
+        plain_password=password if body.role == Role.student else None,
     )
     db.add(u)
     await db.flush()
@@ -347,6 +348,7 @@ async def _reset(db: AsyncSession, users: list[User]) -> list[dict]:
         pw = generate_password()
         u.password_hash = await asyncio.to_thread(hash_password, pw)
         u.must_change_password = force
+        u.plain_password = pw if u.role == Role.student else None
         rows.append(_cred_row(u, pw))
     return rows
 
@@ -474,6 +476,7 @@ async def import_users(
             role=Role(r["role"]), username=username, phone=phone, full_name=r["full_name"],
             group_id=group.id if group else None,
             password_hash=await asyncio.to_thread(hash_password, pw), must_change_password=force,
+            plain_password=pw if Role(r["role"]) == Role.student else None,
         )
         db.add(u)
         rows_out.append(_cred_row(u, pw, group=r["group"]))

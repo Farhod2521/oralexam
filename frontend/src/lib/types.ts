@@ -11,6 +11,12 @@ export interface TeacherGroup {
   submitted_count: number;
   teacherless_start_at: string | null;
   teacherless_end_at: string | null;
+  scheduled_count?: number | null;
+}
+
+export interface GroupStudent extends UserBrief {
+  scheduled_at: string | null;
+  session_status: string | null;
 }
 
 export interface Group {

@@ -134,6 +134,7 @@ async def change_password(
         raise bad_request("Yangi parol eskisidan farq qilishi kerak", "same_password")
     user.password_hash = hash_password(body.new_password)
     user.must_change_password = False
+    user.plain_password = None
     await audit(db, "password_changed", actor_id=user.id, entity_type="user", entity_id=user.id, ip=client_ip(request))
     out = await _issue(db, user, request, response)
     await db.commit()

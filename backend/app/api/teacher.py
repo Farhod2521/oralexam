@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import event_out, session_out
+from app.config import settings
 from app.core.errors import AppError, bad_request, conflict, not_found
 from app.db import get_db
 from app.deps import client_ip, require_teacher
@@ -46,12 +47,14 @@ from app.schemas import (
     SessionUpdate,
     TeacherWarningIn,
     UserBrief,
+    GroupStudentOut,
     TeacherGroupOut,
     TeacherlessUpdate,
 )
 from app.services import session_export, storage
 from app.services import tickets as tickets_svc
 from app.services.audit import audit
+from app.services.group_schedule import credentials_zip, group_students, latest_sessions, now_stamp, schedule_group
 from app.services.sessions import (
     close_open_events,
     load_session,
@@ -244,14 +247,23 @@ async def set_teacherless(
         raise not_found("Guruh")
     if body.enabled and (not body.start_at or not body.end_at):
         raise bad_request("O'qituvchisiz rejim uchun boshlanish va tugash vaqtini kiriting")
-    if body.enabled and body.start_at and body.end_at and body.end_at <= body.start_at:
+    if body.start_at and body.end_at and body.end_at <= body.start_at:
         raise bad_request("Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak")
+    scheduled = None
+    if body.schedule:
+        if not body.start_at:
+            raise bad_request("Boshlanish vaqtini kiriting")
+        if user.role != Role.teacher:
+            raise bad_request("Talabalarga vaqtni o'qituvchi qo'yadi")
+        scheduled = await schedule_group(db, g, user, body.start_at, body.end_at, body.slot_minutes)
     g.teacherless_enabled = body.enabled
-    g.teacherless_start_at = body.start_at if body.enabled else None
-    g.teacherless_end_at = body.end_at if body.enabled else None
+    # Vaqt oynasi o'chirilgan rejimda ham saqlanadi (jadval uchun); qo'llanishi faqat yoqilganda.
+    g.teacherless_start_at = body.start_at
+    g.teacherless_end_at = body.end_at
     await audit(db, "group_teacherless_updated", actor_id=user.id, entity_type="group", entity_id=g.id,
                 data={"enabled": body.enabled, "start_at": g.teacherless_start_at.isoformat() if g.teacherless_start_at else None,
-                      "end_at": g.teacherless_end_at.isoformat() if g.teacherless_end_at else None})
+                      "end_at": g.teacherless_end_at.isoformat() if g.teacherless_end_at else None,
+                      "scheduled": scheduled, "slot_minutes": body.slot_minutes if body.schedule else None})
     await db.commit()
     students = (await db.execute(select(User).where(User.group_id == g.id, User.role == Role.student))).scalars().all()
     submitted = len((await db.execute(select(ExamSession.student_id).where(
@@ -261,14 +273,32 @@ async def set_teacherless(
     return TeacherGroupOut(id=g.id, name=g.name, language=g.language, teacherless_enabled=g.teacherless_enabled,
                            teacherless_start_at=g.teacherless_start_at, teacherless_end_at=g.teacherless_end_at,
                            student_count=len(students), active_count=sum(1 for x in students if x.is_active),
-                           submitted_count=submitted)
+                           submitted_count=submitted, scheduled_count=scheduled)
 
 
-@router.get("/teacher/groups/{group_id}/students", response_model=list[UserBrief])
+@router.get("/teacher/groups/credentials.zip")
+async def teacher_groups_credentials(user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
+    """Har bir guruh uchun alohida xlsx (F.I.Sh., login, parol) — bitta ZIP."""
+    site = settings.cors_origins.split(",")[0].strip()
+    data = await credentials_zip(db, site)
+    await audit(db, "credentials_zip_downloaded", actor_id=user.id)
+    await db.commit()
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="guruhlar_login_parol_{now_stamp()}.zip"'})
+
+
+@router.get("/teacher/groups/{group_id}/students", response_model=list[GroupStudentOut])
 async def teacher_group_students(group_id: uuid.UUID, user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
     if not await db.get(Group, group_id):
         raise not_found("Guruh")
-    return (await db.execute(select(User).where(User.group_id == group_id, User.role == Role.student).order_by(User.full_name))).scalars().all()
+    students = await group_students(db, group_id)
+    sessions = await latest_sessions(db, [x.id for x in students])
+    out = []
+    for u in students:
+        s = sessions.get(u.id)
+        out.append(GroupStudentOut.model_validate(u).model_copy(update={
+            "scheduled_at": s.scheduled_at if s else None, "session_status": s.status.value if s else None}))
+    return out
 
 
 @router.get("/teacher/students", response_model=list[UserBrief])

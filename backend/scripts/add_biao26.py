@@ -129,7 +129,7 @@ async def main() -> None:
             if u is None:
                 pw = new_password()
                 u = User(role=Role.student, username=login, full_name=name, group_id=group.id,
-                         password_hash=hash_password(pw), must_change_password=False)
+                         password_hash=hash_password(pw), must_change_password=False, plain_password=pw)
                 db.add(u)
                 st = "yaratildi"
             else:
@@ -146,6 +146,7 @@ async def main() -> None:
                 if reset or changed_login:
                     pw = new_password()
                     u.password_hash = hash_password(pw)
+                    u.plain_password = pw
                     u.must_change_password = False
                 st = "login yangilandi" if changed_login else ("parol yangilandi" if pw else "bor edi")
             table.append((str(i), name, login, pw or "(o'zgarmadi)", st))

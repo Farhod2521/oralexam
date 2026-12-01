@@ -40,12 +40,16 @@ class TeacherGroupOut(BaseModel):
     student_count: int = 0
     active_count: int = 0
     submitted_count: int = 0
+    scheduled_count: int | None = None  # "Vaqtni saqlash"da nechta talabaga vaqt qo'yildi
 
 
 class TeacherlessUpdate(BaseModel):
     enabled: bool
     start_at: datetime | None = None
     end_at: datetime | None = None
+    # True — guruh talabalariga start_at dan boshlab ketma-ket slot_minutes daqiqalik suhbat qo'yiladi
+    schedule: bool = False
+    slot_minutes: int = Field(default=15, ge=5, le=240)
 
 
 class UserOut(ORM):
@@ -67,6 +71,11 @@ class UserBrief(ORM):
     username: str
     phone: str | None = None
     group: GroupOut | None = None
+
+
+class GroupStudentOut(UserBrief):
+    scheduled_at: datetime | None = None
+    session_status: str | None = None
 
 
 class TokenOut(BaseModel):

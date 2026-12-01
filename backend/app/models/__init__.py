@@ -41,6 +41,9 @@ class User(Base):
     # Kirish telefon raqam orqali (+998901234567 ko'rinishida saqlanadi)
     phone: Mapped[str | None] = mapped_column(String(20), unique=True, index=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(128))
+    # Faqat o'quvchilar: berilgan parol (login/parol ro'yxatini qayta yuklab olish uchun).
+    # O'quvchi parolini o'zi almashtirsa tozalanadi.
+    plain_password: Mapped[str | None] = mapped_column(String(64), nullable=True)
     full_name: Mapped[str] = mapped_column(String(200))
     group_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True
