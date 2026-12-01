@@ -21,6 +21,7 @@ from app.models import (
     User,
 )
 from app.services import livekit_service as lks
+from app.services.queue import enqueue
 from app.services.scoring import ScoringEvent, compute_score
 from app.services.settings_service import get_setting
 from app.utils import as_utc, ms_between, utcnow
@@ -169,9 +170,10 @@ async def close_open_events(db: AsyncSession, s: ExamSession) -> None:
 async def refresh_review_ready(db: AsyncSession, s: ExamSession) -> None:
     if s.status not in (SessionStatus.finished, SessionStatus.graded):
         return
+    was_ready = s.review_ready
     recs = (await db.execute(select(Recording).where(Recording.session_id == s.id))).scalars().all()
-    if not recs:
-        s.review_ready = True
-        return
     pending = [r for r in recs if r.status in (RecordingStatus.starting, RecordingStatus.active)]
     s.review_ready = not pending
+    if s.review_ready and not was_ready and settings.telegram_bot_token and settings.telegram_chat_ids:
+        # Yozuvlar tayyor — videoni Telegram'ga yuborish (commit'dan keyin bajarilishi uchun kechiktirib)
+        await enqueue("telegram_send_session", str(s.id), defer_s=15)

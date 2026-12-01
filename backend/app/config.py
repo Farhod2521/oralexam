@@ -49,6 +49,10 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000"
 
+    # Telegram: topshirilgan imtihon videosi shu chatlarga yuboriladi (bo'sh bo'lsa — o'chiq)
+    telegram_bot_token: str = ""
+    telegram_chat_ids: str = ""  # vergul bilan: 1858379541,123456789
+
 
 @lru_cache
 def get_settings() -> Settings:

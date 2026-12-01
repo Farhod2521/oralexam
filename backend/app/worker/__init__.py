@@ -13,6 +13,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import ExamSession, Recording, RecordingKind, RecordingStatus, SessionCheck, SessionStatus
 from app.services import storage
+from app.services import telegram
 from app.services.audit import audit
 from app.services.queue import redis_settings
 from app.services.sessions import close_open_events, recompute_score, refresh_review_ready, start_recordings, stop_recordings
@@ -122,8 +123,13 @@ async def teacherless_auto_finish(ctx) -> str:
         return f"auto-finished {finished} teacherless sessions"
 
 
+async def telegram_send_session(ctx, session_id: str) -> str:
+    return await telegram.send_session(session_id)
+
+
 class WorkerSettings:
-    functions = [retry_egress, retention_cleanup, teacherless_auto_finish]
+    functions = [retry_egress, retention_cleanup, teacherless_auto_finish, telegram_send_session]
+    job_timeout = 1800  # katta videoni siqish va yuklash uchun
     cron_jobs = [
         cron(retention_cleanup, hour={3}, minute={0}),
         cron(teacherless_auto_finish, minute=set(range(0, 60))),
