@@ -433,3 +433,15 @@ docker compose -f docker-compose.prod.yml exec backend \n  python -m scripts.imp
 ```
 
 Fayl ustunlari: `Guruh`, `Talabaning F.I.Sh.`, `Login` (ixtiyoriy), `Parol` (ixtiyoriy).
+
+### Guruh + talabalarni JSON'dan import qilish va imtihonlarni rejalash
+
+`backend/data/kuchkarov_students.json` — guruhlar (`r` bilan tugaganlari `language=ru`) va talabalar.
+Bor guruh/talaba qayta yaratilmaydi (`aliases` — Word fayldagi muqobil nom, masalan `SHTa-26`).
+`--start` berilsa, har bir talabaga ketma-ket 15 daqiqalik imtihon qo'yiladi (Toshkent vaqti):
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend \
+  python -m scripts.import_students_json data/kuchkarov_students.json --start "2026-12-02 09:00" --dry-run
+# ko'rib chiqib, --dry-run siz qayta ishga tushiring. Qo'shimcha: --groups "BIKLr-26,MKr-26" --day-end 18:00 --interval 15
+```

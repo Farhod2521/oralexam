@@ -1,0 +1,158 @@
+{
+  "teacher": "kuchkarov",
+  "subject": "Qurilish sohasidagi me'yoriy hujjatlar tizimi",
+  "groups": [
+    {
+      "name": "QMATr-26",
+      "language": "ru",
+      "students": [
+        "ODILOV ABBOSXON BAXTIYOR O'G'LI"
+      ]
+    },
+    {
+      "name": "BIKLr-26",
+      "language": "ru",
+      "students": [
+        "BAXTIYOROVA MAFTUNA ULUG'BEK QIZI",
+        "SAIDA'LEYEV SAIDAZIZXON RUSTAMOVICH",
+        "SHERMATOV MUHAMMADBOBUR MUHAMMADKARIM O'G'LI"
+      ]
+    },
+    {
+      "name": "MKr-26",
+      "language": "ru",
+      "students": [
+        "ABDUJALILOV BATIRBEK ABDUVALIYEVICH",
+        "ILYASOV MUXAMMEDIYAR ILYASOVICH",
+        "SOBIROVA MOXINUR FAYOZ QIZI",
+        "SODIQOVA MOHINUR AKMALJONOVNA",
+        "SULTANOVA GULBAXOR BOBIR QIZI"
+      ]
+    },
+    {
+      "name": "QMUHr-26",
+      "language": "ru",
+      "students": [
+        "ISKANDAROV SARVAR ERALI O'G'LI",
+        "MANSUROV RAVSHAN RUSLANOVICH",
+        "MARINA ALINA MIXAYLOVNA",
+        "ODILOV KAMOLIDDIN BAHODIR O'G'LI"
+      ]
+    },
+    {
+      "name": "BIAr-26",
+      "language": "ru",
+      "students": [
+        "ALIMXANOV ZAIR XXX",
+        "DILMURODOV SHOXRUXBEK DILMUROD O'G'LI",
+        "GREKOVA MARINA OLEGOVNA",
+        "JADIGEROVA NURJAXAN ULUGBEK QIZI",
+        "MASHARIPOVA MAFTUNA JAMOLOVNA",
+        "SAGINBAEV BEGZOD BAXADIR ULI",
+        "SHERIKBAYEV ALINUR ALISHER O'G'LI",
+        "UKTAMOVA SHAXRUZA NODIROVNA",
+        "ZUFAROVA MADINA DILSHOD QIZI"
+      ]
+    },
+    {
+      "name": "BIKLo'-26",
+      "language": "uz",
+      "students": [
+        "ABDUJALILOV AZAMAT TURG'UNBOY O'G'LI",
+        "ABDUXALILOV ABDULAZIZ ABDUJALIL O'G'LI",
+        "ANVAROV A'ZAMJON RUSTAM O'G'LI",
+        "ARIPOV MUSTAFA MURAT O'G'LI",
+        "ASQAROV ALISHER BOTIRALI O'G'LI",
+        "BAXTIYOROV OYBEK RUSTAM O'G'LI",
+        "EGAMNAZAROV NURSULTON TO'YCHIBOY O'G'LI",
+        "FAYZULLAYEVA DILSHODA UTKIR QIZI",
+        "HAMIDOVA MASHHURA BAXODIR QIZI",
+        "MARDONOV SAMANDAR ERGASHALI O'G'LI",
+        "MIRZADILLAYEVA ZIYODA QAXRAMON QIZI",
+        "RAHIMOVA MUSAVVARA ORIFJON QIZI",
+        "SABIROVA ZAMIRA TOXIROVNA",
+        "SHAVKATOVA MAFTUNAXON SHEXNAZAR QIZI",
+        "SOBIRJONOV MURODJON MAXMUDJON O'G'LI",
+        "TO'RAQULOV MUXAMMADAMIN OLIMJON O'G'LI",
+        "TURSUNALIYEV JAMSHIDBEK VOXIDJON O'G'LI",
+        "YO'LDOSHEVA YULDUZ OTAJON QIZI",
+        "ZARIPOV MAXSUD SUNNATILLO O'G'LI"
+      ]
+    },
+    {
+      "name": "IOo'-26",
+      "language": "uz",
+      "students": [
+        "ARABJONOV QUVONCHBEK NODIRBEK O'G'LI",
+        "KAMALOVA FOTIMA BEGIMBAY KIZI",
+        "NORQULOVA MUSHTARIY ABDURASHID QIZI",
+        "ROZIQOV SODIQJON MAQSUD O'G'LI",
+        "SHOKIROV SAIDMUROD SOIBJON O'G'LI"
+      ]
+    },
+    {
+      "name": "MKo'-26",
+      "language": "uz",
+      "students": [
+        "ABDUSATTOROV ABRORJON SHAVKAT O'G'LI",
+        "ALIYEVA MAFTUNA FAYZULLA QIZI",
+        "ALLAMUROTOV ASADBEK XAYRULLO O'G'LI",
+        "IXMATOVA RAYXON ABDUTOLIBOVNA",
+        "KARIMOVA IRODA FARXOD QIZI",
+        "MADAMINOVA NILUFAR NODIROVNA",
+        "MUXTOROVA SARVINOZ SAYRAMJON QIZI",
+        "NORBOYEVA GULBAHOR O'KTAMOVNA",
+        "OMONOV SAMANDARBEK UMIDJON O'G'LI",
+        "SULAYMONOVA ELMIRA MIRTEMIR QIZI"
+      ]
+    },
+    {
+      "name": "QMUHo'-26",
+      "aliases": ["QMUH-26"],
+      "language": "uz",
+      "students": [
+        "DJUMANIYAZOV BAHODIR RAJABOYEVICH",
+        "IBADULLAYEV SUXROBBEK MANSURBEKOVICH",
+        "JALOLOVA RA'NOXON OYTO'RA QIZI",
+        "KARIMOV ABDUXOLIQ ABDUVOSIB O'G'LI",
+        "MIRZAYEVA KOMILA ZAFAR QIZI",
+        "QO'ZIMURODOVA GULJAHON YOQUBOVNA",
+        "QUVONDIQOVA NAFISA O'RAL QIZI",
+        "SHAFI MEHNUSH MAHAMMADYASIN QIZI",
+        "SHATMANOVA SABINA OYBEKOVNA",
+        "SULTONOV BAXTIYOR ALIDDIN O'G'LI",
+        "TOG'AYEV OG'ABEK ISMOIL O'G'LI",
+        "ULASHOV ESHDAVLAT KAMOL O'G'LI",
+        "XALILOV SHOHIBEK OTABEK O'G'LI",
+        "YODGOROVA ZUXRA BAXROM QIZI"
+      ]
+    },
+    {
+      "name": "SHTAo'-26",
+      "aliases": ["SHTa-26"],
+      "language": "uz",
+      "students": [
+        "ERGASHEVA OZODA ABDUXALIL QIZI",
+        "MIRZORAIMOV ILXOMJON XASANJON O'G'LI"
+      ]
+    },
+    {
+      "name": "QMATo'-26",
+      "aliases": ["QMaTo'-26"],
+      "language": "uz",
+      "students": [
+        "BAYMANOVA RANO RASHITOVNA",
+        "QOBILOVA XUMORA ULUG'BEKOVNA",
+        "JUMABOYEV SUNNATULLA RUSTAM O'G'LI",
+        "MASHARIPOVA GO'ZAL KAXRAMONOVNA",
+        "NORMATOV ANVAR AKBAR O'G'LI",
+        "RUSTAMOVA NARGIZA ABDUVAXAB QIZI",
+        "USMONOVA MA'MURAXON XABIBULLA QIZI",
+        "XAMIDULLAYEV ABDUJALIL NURILLA O'G'LI",
+        "XUJAYEVA IRODA IBROXIM QIZI",
+        "YUSUPOVA BARNO BAXTIYOR QIZI",
+        "ZARIBOVA SARVINOZ UMIDBEK QIZI"
+      ]
+    }
+  ]
+}
