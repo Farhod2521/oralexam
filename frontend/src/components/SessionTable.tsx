@@ -226,6 +226,7 @@ export function SessionTable({
               </button>
             </th>
             <th className={th}>{t.teacher.student}</th>
+            <th className={th}>{t.teacher.group}</th>
             {showTeacher && <th className={th}>{t.admin.teacher}</th>}
             <th className={th}>{t.student.subject}</th>
             <th className={th}>{t.teacher.studentState}</th>
@@ -267,18 +268,19 @@ export function SessionTable({
                     <Avatar name={s.student.full_name} className="h-10 w-10 text-base" />
                     <div className="min-w-0">
                       <div className="truncate font-bold text-ink">{s.student.full_name}</div>
-                      <div className="flex items-center gap-1 truncate text-xs text-ink-muted">
-                        {s.student.group ? (
-                          <>
-                            <I.users className="h-3.5 w-3.5 shrink-0" />
-                            {s.student.group.name}
-                          </>
-                        ) : (
-                          s.student.username
-                        )}
-                      </div>
+                      <div className="truncate font-mono text-xs text-ink-muted">{s.student.username}</div>
                     </div>
                   </div>
+                </td>
+                <td className="whitespace-nowrap px-4 py-4">
+                  {s.student.group ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-ink-soft">
+                      <I.users className="h-3.5 w-3.5 shrink-0" />
+                      {s.student.group.name}
+                    </span>
+                  ) : (
+                    <span className="text-ink-muted">—</span>
+                  )}
                 </td>
                 {showTeacher && <td className="px-4 py-4 text-ink-soft">{s.teacher.full_name}</td>}
                 <td className="max-w-[240px] px-4 py-4 font-medium text-ink-soft">

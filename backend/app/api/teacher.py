@@ -158,17 +158,11 @@ async def teacher_sessions(
 
 @router.get("/teacher/sessions/filters")
 async def teacher_session_filter_options(user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
-    """Filtr variantlari: o'qituvchi suhbatlaridagi guruhlar va fan/mavzular."""
+    """Filtr variantlari: barcha guruhlar (suhbati hali yo'qlari ham) va o'qituvchi suhbatlaridagi fan/mavzular."""
     subj = select(ExamSession.subject).distinct()
-    grp = (
-        select(Group.id, Group.name)
-        .join(User, User.group_id == Group.id)
-        .join(ExamSession, ExamSession.student_id == User.id)
-        .distinct()
-    )
+    grp = select(Group.id, Group.name)
     if user.role == Role.teacher:
         subj = subj.where(ExamSession.teacher_id == user.id)
-        grp = grp.where(ExamSession.teacher_id == user.id)
     subjects = sorted({r for r in (await db.execute(subj)).scalars().all() if r}, key=str.lower)
     groups = sorted(({"id": str(i), "name": n} for i, n in (await db.execute(grp)).all()), key=lambda g: g["name"].lower())
     return {"groups": groups, "subjects": subjects, "statuses": list(session_export.STATUS_UZ.keys())}

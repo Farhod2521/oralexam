@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { AppShell } from "@/components/AppShell";
 import { I } from "@/components/icons";
@@ -69,6 +69,11 @@ export default function TeacherHome() {
   const [subjects, setSubjects] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
+  // Guruhlar sahifasidan /teacher?group=<id> bilan kelinsa, shu guruh filtri qo'yiladi.
+  useEffect(() => {
+    const g = new URLSearchParams(window.location.search).get("group");
+    if (g) { setGroups([g]); setTab("all"); }
+  }, []);
 
   const useDates = tab !== "today";
   const qs = useMemo(() => {

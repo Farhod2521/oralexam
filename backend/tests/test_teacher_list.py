@@ -61,11 +61,15 @@ async def test_list_filters(client, world, login_as):
 @pytest.mark.asyncio
 async def test_filter_options(client, world, login_as):
     await _add_sessions(world)
+    async with SessionLocal() as db:
+        db.add(Group(name="BIKLr-26"))  # hali suhbati yo'q guruh ham filtrda chiqishi kerak
+        await db.commit()
     r = await client.get("/api/v1/teacher/sessions/filters", headers=await login_as("t1"))
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["subjects"] == ["Adabiyot", "Ingliz tili"]  # t2 ning "Tarix" fani yo'q
-    assert [g["name"] for g in body["groups"]] == ["11-A"]
+    names = [g["name"] for g in body["groups"]]
+    assert "11-A" in names and "BIKLr-26" in names
     assert "cancelled" in body["statuses"]
 
 

@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import type { GroupStudent, TeacherGroup } from "@/lib/types";
@@ -73,11 +74,15 @@ export default function TeacherGroupsPage() {
     {error && <ErrorBox>{errMsg(error)}</ErrorBox>}
     {!data ? <PageLoader /> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {data.map((g) => <Card key={g.id} className="overflow-hidden">
-        <button type="button" onClick={() => showStudents(g.id)} className="flex w-full items-start gap-4 p-5 text-left hover:bg-slate-50">
-          <span className={clsx("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", g.teacherless_enabled ? "bg-brand-50 text-brand-600" : "bg-slate-100 text-slate-500")}><I.users className="h-6 w-6" /></span>
-          <div className="min-w-0 flex-1"><h2 className="truncate text-lg font-extrabold text-ink">{g.name}</h2><p className="mt-1 text-sm text-ink-muted">{g.student_count} {t.teacher.students} · {t.teacher.submitted}: {g.submitted_count}</p></div>
-          <I.chevronDown className={clsx("h-5 w-5 text-ink-muted transition", open === g.id && "rotate-180")} />
-        </button>
+        <div className="flex items-start gap-2 p-5 pr-3">
+          <Link href={`/teacher?group=${g.id}`} title={t.teacher.openSessions} className="group flex min-w-0 flex-1 items-start gap-4 rounded-xl text-left">
+            <span className={clsx("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", g.teacherless_enabled ? "bg-brand-50 text-brand-600" : "bg-slate-100 text-slate-500")}><I.users className="h-6 w-6" /></span>
+            <div className="min-w-0 flex-1"><h2 className="truncate text-lg font-extrabold text-ink group-hover:text-brand-700 group-hover:underline">{g.name}</h2><p className="mt-1 text-sm text-ink-muted">{g.student_count} {t.teacher.students} · {t.teacher.submitted}: {g.submitted_count}</p><p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700"><I.chat className="h-3.5 w-3.5" />{t.teacher.openSessions}</p></div>
+          </Link>
+          <button type="button" onClick={() => showStudents(g.id)} title={t.teacher.showStudents} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-slate-100">
+            <I.chevronDown className={clsx("h-5 w-5 transition", open === g.id && "rotate-180")} />
+          </button>
+        </div>
         {open === g.id && <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-3"><div className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Talabalar</div><div className="max-h-48 space-y-1 overflow-y-auto">{(students[g.id] || []).map((u, i) => <div key={u.id} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-sm"><span className="font-medium text-ink">{i + 1}. {u.full_name}</span><span className="flex shrink-0 items-center gap-2"><span className="font-mono text-xs text-ink-muted">{u.username}</span><span className={clsx("rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums", u.session_status === "finished" || u.session_status === "graded" ? "bg-emerald-50 text-emerald-700" : "bg-brand-50 text-brand-700")}>{slotLabel(u.scheduled_at)}</span></span></div>)}</div></div>}
         <div className="border-t border-slate-100 px-5 py-4"><Toggle checked={g.teacherless_enabled} onChange={(v) => toggle(g, v)} label={<span className="font-semibold">{t.teacher.teacherlessTitle}</span>} />
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">{g.teacherless_enabled ? t.teacher.teacherlessOn : t.teacher.teacherlessOff}</p>

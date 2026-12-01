@@ -331,6 +331,8 @@ export const uz = {
     slotHint: "Har bir talabaga 15 daqiqa — tugash vaqti avtomatik hisoblanadi",
     scheduled: (n: number) => `${n} ta talabaga 15 daqiqadan vaqt qo'yildi`,
     credentialsZip: "Login-parollar (ZIP)",
+    openSessions: "Suhbatlarni ko'rish",
+    showStudents: "Talabalar va vaqtlar",
     subtitle: "O'quvchilarning og'zaki baholash suhbatlari",
     today: "Bugun",
     upcoming: "Kelgusi",
