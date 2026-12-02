@@ -9,7 +9,7 @@ import { AppShell, PageTitle } from "@/components/AppShell";
 import { I } from "@/components/icons";
 import { Card, ErrorBox, PageLoader, Toggle, useToast, Input, Button } from "@/components/ui";
 import { t } from "@/i18n/uz";
-import { api, downloadFile, errMsg, fetcher } from "@/lib/api";
+import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 
 const localInput = (iso: string | null) => {
@@ -32,7 +32,6 @@ export default function TeacherGroupsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [students, setStudents] = useState<Record<string, GroupStudent[]>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [zipping, setZipping] = useState(false);
   const [times, setTimes] = useState<Record<string, { start: string; end: string }>>({});
   useEffect(() => { if (data) setTimes(Object.fromEntries(data.map((g) => [g.id, { start: localInput(g.teacherless_start_at), end: localInput(g.teacherless_end_at) }]))); }, [data]);
   const showStudents = async (id: string) => {
@@ -53,10 +52,6 @@ export default function TeacherGroupsPage() {
     if (!confirm(`${u.full_name}: Telegram bog'lanishini bekor qilasizmi? Keyin talaba qaytadan ro'yxatdan o'tadi.`)) return;
     try { await api(`/teacher/students/${u.id}/telegram`, { method: "DELETE" }); await loadStudents(groupId); toast(t.app.saved); } catch (e) { toast(errMsg(e), "err"); }
   };
-  const downloadZip = async () => {
-    setZipping(true);
-    try { await downloadFile("/teacher/groups/credentials.zip", "guruhlar_login_parol.zip"); } catch (e) { toast(errMsg(e), "err"); } finally { setZipping(false); }
-  };
   const toggle = async (g: TeacherGroup, enabled: boolean) => {
     const tm = times[g.id] || { start: "", end: "" };
     if (enabled && (!tm.start || !tm.end)) return toast(t.teacher.windowRequired, "err");
@@ -73,8 +68,7 @@ export default function TeacherGroupsPage() {
   };
   if (!ready) return <PageLoader />;
   return <AppShell wide>
-    <PageTitle title={t.teacher.groupsTitle} sub={t.teacher.groupsSub}
-      actions={<Button variant="secondary" loading={zipping} onClick={downloadZip}><I.download className="h-4 w-4" /> {t.teacher.credentialsZip}</Button>} />
+    <PageTitle title={t.teacher.groupsTitle} sub={t.teacher.groupsSub} />
     {error && <ErrorBox>{errMsg(error)}</ErrorBox>}
     {!data ? <PageLoader /> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {data.map((g) => <Card key={g.id} className="overflow-hidden">
