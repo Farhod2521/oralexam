@@ -62,7 +62,7 @@ export const uz = {
     forgotHint: "Parolni tiklash uchun o'qituvchingiz yoki administratorga murojaat qiling — u sizga yangi vaqtinchalik parol beradi.",
     heroTitle: "Onlayn og'zaki baholash",
     heroAccent: "tizimi",
-    heroText: "Ingliz tili bo'yicha og'zaki ko'nikmalarni zamonaviy va qulay tarzda baholang.",
+    heroText: "«Qurilish sohasidagi me'yoriy hujjatlar tizimi» fani bo'yicha og'zaki bilimlarni zamonaviy va qulay tarzda baholang.",
     features: [
       { title: "Ovozli javob", text: "Tabiiy nutqni baholash" },
       { title: "Avtomatik tahlil", text: "Natija va tahlil darhol" },
