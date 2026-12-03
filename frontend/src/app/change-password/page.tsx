@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LangSwitcher } from "@/components/LangSwitcher";
 import { Button, Card, ErrorBox, Field, Input, Logo, PageLoader, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, setToken } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { User } from "@/lib/types";
@@ -46,7 +47,8 @@ export default function ChangePasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+    <div className="relative flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <LangSwitcher className="absolute right-4 top-4 z-20 sm:right-8 sm:top-6" />
       <Card className="w-full max-w-md p-8">
         <div className="mb-6 flex justify-center">
           <Logo compact />

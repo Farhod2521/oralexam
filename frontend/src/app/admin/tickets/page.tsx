@@ -6,7 +6,7 @@ import useSWR from "swr";
 import { AppShell, PageTitle } from "@/components/AppShell";
 import { I } from "@/components/icons";
 import { Button, ErrorBox, PageLoader, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import type { Ticket } from "@/lib/types";

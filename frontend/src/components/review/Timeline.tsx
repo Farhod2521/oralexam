@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useState } from "react";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { fmtDuration, fmtOffset } from "@/lib/time";
 import type { EventRow, MarkerRow, Question } from "@/lib/types";
 import { eventTitle } from "@/components/exam/EventFeed";
@@ -129,12 +129,12 @@ function Legend({ color, label, square }: { color: string; label: string; square
 
 // ---------------- Qarash xaritasi ----------------
 const ROWS = [
-  { key: "up", label: "Tepa" },
-  { key: "left", label: "Chap" },
-  { key: "center", label: "Markaz" },
-  { key: "right", label: "O'ng" },
-  { key: "down", label: "Past" },
-  { key: "none", label: "Yuz yo'q" },
+  { key: "up", get label() { return t.review.gazeRows.up; } },
+  { key: "left", get label() { return t.review.gazeRows.left; } },
+  { key: "center", get label() { return t.review.gazeRows.center; } },
+  { key: "right", get label() { return t.review.gazeRows.right; } },
+  { key: "down", get label() { return t.review.gazeRows.down; } },
+  { key: "none", get label() { return t.review.gazeRows.none; } },
 ] as const;
 
 function dirOf(e: EventRow): string | null {

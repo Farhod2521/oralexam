@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { I } from "@/components/icons";
 import { StudentStepper } from "@/components/StudentStepper";
 import { Button, ErrorBox, Icon, PageLoader, Select, Spinner } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { browserInfo, saveMediaDevices } from "@/lib/device";
@@ -20,19 +20,19 @@ type State = { state: "pending" | "ok" | "fail"; detail?: string };
 type Sub = "face" | "mic" | "speaker" | "final";
 
 const ROWS: { key: Key; label: string; icon: (c?: string) => React.ReactElement }[] = [
-  { key: "camera", label: t.check.camera, icon: Icon.cam },
-  { key: "face", label: t.check.face, icon: Icon.face },
-  { key: "microphone", label: t.check.microphone, icon: Icon.mic },
-  { key: "speaker", label: t.check.speaker, icon: Icon.speaker },
-  { key: "network", label: t.check.network, icon: Icon.wifi },
-  { key: "single_monitor", label: t.check.single_monitor, icon: Icon.monitor },
+  { key: "camera", get label() { return t.check.camera; }, icon: Icon.cam },
+  { key: "face", get label() { return t.check.face; }, icon: Icon.face },
+  { key: "microphone", get label() { return t.check.microphone; }, icon: Icon.mic },
+  { key: "speaker", get label() { return t.check.speaker; }, icon: Icon.speaker },
+  { key: "network", get label() { return t.check.network; }, icon: Icon.wifi },
+  { key: "single_monitor", get label() { return t.check.single_monitor; }, icon: Icon.monitor },
 ];
 
 const SUBS: { key: Sub; label: string; icon: (c?: string) => React.ReactElement }[] = [
-  { key: "face", label: t.check.stepFace, icon: Icon.face },
-  { key: "mic", label: t.check.stepMic, icon: Icon.mic },
-  { key: "speaker", label: t.check.stepSpeaker, icon: Icon.speaker },
-  { key: "final", label: t.check.stepFinal, icon: Icon.wifi },
+  { key: "face", get label() { return t.check.stepFace; }, icon: Icon.face },
+  { key: "mic", get label() { return t.check.stepMic; }, icon: Icon.mic },
+  { key: "speaker", get label() { return t.check.stepSpeaker; }, icon: Icon.speaker },
+  { key: "final", get label() { return t.check.stepFinal; }, icon: Icon.wifi },
 ];
 
 const MIN_BRIGHTNESS = 55;

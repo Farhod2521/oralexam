@@ -539,6 +539,7 @@ Suhbat yozuvlari (video), hodisalar, suratlar va qo'yilgan baho ham butunlay o'c
     suspicion: "Shubha balli",
     notReady: "Suhbat hali tugamagan",
     part: "qism",
+    gazeRows: { up: "Tepa", left: "Chap", center: "Markaz", right: "O'ng", down: "Past", none: "Yuz yo'q" } as Record<string, string>,
   },
   admin: {
     dashboard: "Boshqaruv paneli",
@@ -644,7 +645,9 @@ Suhbat yozuvlari (video), hodisalar, suratlar va qo'yilgan baho ham butunlay o'c
     reading_pattern_alert: "Matn o'qish naqshida ogohlantirish chiqarish",
     sound_alert: "Ogohlantirishda yumshoq ovozli signal",
   } as Record<string, string>,
+  // Backend xato kodlari (bo'sh bo'lsa server matni ko'rsatiladi)
+  errors: {} as Record<string, string>,
+  lang: { switch: "Tilni tanlash" },
 };
 
 export type Dict = typeof uz;
-export const t = uz;

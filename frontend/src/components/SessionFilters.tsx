@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useEffect, useState } from "react";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { Dropdown, MenuItem } from "./Dropdown";
 import { I } from "./icons";
 

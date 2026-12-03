@@ -1,5 +1,5 @@
 // Backend bilan ishlash: JWT, avtomatik refresh, xatolarni o'zbekcha ko'rsatish.
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 
 const BASE = "/api/v1";
 const TOKEN_KEY = "oe_access";
@@ -123,7 +123,8 @@ export async function api<T = unknown>(path: string, opts: Opts = {}, retried = 
     if (code === "password_change_required" && typeof window !== "undefined" && !location.pathname.startsWith("/change-password")) {
       location.href = "/change-password";
     }
-    throw new ApiError(res.status, (data.detail as string) || `${t.app.error} (${res.status})`, code, data);
+    const translated = code ? t.errors[code] : undefined;
+    throw new ApiError(res.status, translated || (data.detail as string) || `${t.app.error} (${res.status})`, code, data);
   }
   if (opts.raw) return res as unknown as T;
   if (res.status === 204) return undefined as T;

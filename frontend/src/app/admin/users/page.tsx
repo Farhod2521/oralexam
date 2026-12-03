@@ -6,7 +6,7 @@ import useSWR from "swr";
 import { AppShell, PageTitle } from "@/components/AppShell";
 import { CredentialsModal } from "@/components/CredentialsModal";
 import { Badge, Button, Card, CardHeader, Empty, ErrorBox, Field, Input, Modal, PageLoader, Select, confirmAsk, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, downloadFile, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/time";

@@ -8,7 +8,7 @@ import type { GroupStudent, TeacherGroup } from "@/lib/types";
 import { AppShell, PageTitle } from "@/components/AppShell";
 import { I } from "@/components/icons";
 import { Card, ErrorBox, PageLoader, Toggle, useToast, Input, Button } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 

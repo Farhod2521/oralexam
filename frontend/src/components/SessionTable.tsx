@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg } from "@/lib/api";
 import { fmtDateTime } from "@/lib/time";
 import type { ExamSession } from "@/lib/types";

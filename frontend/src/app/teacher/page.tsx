@@ -9,7 +9,7 @@ import { NewSessionModal } from "@/components/SessionForm";
 import { DateRangeFilter, ExportMenu, FilterSelect } from "@/components/SessionFilters";
 import { SessionTable } from "@/components/SessionTable";
 import { ErrorBox, PageLoader, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { downloadFile, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { tzOffsetMin } from "@/lib/time";
@@ -18,10 +18,10 @@ import type { ExamSession, SessionStatus } from "@/lib/types";
 type Tab = "today" | "upcoming" | "past" | "all";
 
 const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
-  { key: "all", label: t.teacher.all, icon: <I.layers className="h-5 w-5" /> },
-  { key: "today", label: t.teacher.today, icon: <I.calendar className="h-5 w-5" /> },
-  { key: "upcoming", label: t.teacher.upcoming, icon: <I.calendar className="h-5 w-5" /> },
-  { key: "past", label: t.teacher.past, icon: <I.clock className="h-5 w-5" /> },
+  { key: "all", get label() { return t.teacher.all; }, icon: <I.layers className="h-5 w-5" /> },
+  { key: "today", get label() { return t.teacher.today; }, icon: <I.calendar className="h-5 w-5" /> },
+  { key: "upcoming", get label() { return t.teacher.upcoming; }, icon: <I.calendar className="h-5 w-5" /> },
+  { key: "past", get label() { return t.teacher.past; }, icon: <I.clock className="h-5 w-5" /> },
 ];
 
 const STATUS_ORDER: SessionStatus[] = ["scheduled", "waiting", "in_progress", "finished", "graded", "cancelled"];

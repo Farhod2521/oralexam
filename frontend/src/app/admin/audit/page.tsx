@@ -4,7 +4,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { AppShell, PageTitle } from "@/components/AppShell";
 import { Badge, Button, Card, Empty, Input, PageLoader } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/time";

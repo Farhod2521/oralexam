@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { TelegramIcon } from "@/components/TelegramIcon";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, setRemember, setToken } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { User } from "@/lib/types";

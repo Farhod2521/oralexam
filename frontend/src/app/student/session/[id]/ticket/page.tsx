@@ -7,7 +7,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { I } from "@/components/icons";
 import { StudentStepper } from "@/components/StudentStepper";
 import { Button, ErrorBox, PageLoader } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { studentNextStep } from "@/lib/steps";

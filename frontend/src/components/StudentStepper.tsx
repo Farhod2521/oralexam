@@ -1,10 +1,11 @@
 "use client";
 
 import clsx from "clsx";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
+import { LangSwitcher } from "./LangSwitcher";
 import { Icon, Logo } from "./ui";
 
-const STEPS = [t.steps.ticket, t.steps.consent, t.steps.check, t.steps.calibrate, t.steps.wait];
+const steps = () => [t.steps.ticket, t.steps.consent, t.steps.check, t.steps.calibrate, t.steps.wait];
 
 export function StudentStepper({ current }: { current: 0 | 1 | 2 | 3 | 4 }) {
   return (
@@ -14,7 +15,7 @@ export function StudentStepper({ current }: { current: 0 | 1 | 2 | 3 | 4 }) {
           <Logo compact />
         </span>
         <ol className="flex flex-1 items-start justify-center">
-          {STEPS.map((label, i) => {
+          {steps().map((label, i) => {
             const done = i < current;
             const active = i === current;
             return (
@@ -32,13 +33,14 @@ export function StudentStepper({ current }: { current: 0 | 1 | 2 | 3 | 4 }) {
                   </span>
                   <span className={clsx("rounded-lg px-1.5 py-0.5 text-[11px] sm:px-3 sm:text-sm", active ? "bg-brand-100 font-semibold text-ink" : "text-ink-soft")}>{label}</span>
                 </div>
-                {i < STEPS.length - 1 && (
+                {i < 4 && (
                   <span className={clsx("mt-4 h-[3px] w-2 rounded sm:mt-5 sm:w-14", i < current ? "bg-brand-500" : "bg-slate-200")} />
                 )}
               </li>
             );
           })}
         </ol>
+        <LangSwitcher className="mx-auto sm:mx-0" />
       </div>
     </header>
   );

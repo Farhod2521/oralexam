@@ -4,9 +4,10 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LangSwitcher } from "@/components/LangSwitcher";
 import { TelegramIcon } from "@/components/TelegramIcon";
 import { ErrorBox, Icon, Logo, Spinner } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, setRemember, setToken } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { User } from "@/lib/types";
@@ -111,7 +112,8 @@ export default function RegisterPage() {
   const field = "flex h-[56px] items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-100";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F5F9FD] via-[#EFF6FB] to-[#EAF7F6] px-4 py-8 sm:py-14">
+    <div className="relative min-h-screen bg-gradient-to-br from-[#F5F9FD] via-[#EFF6FB] to-[#EAF7F6] px-4 pb-8 pt-20 sm:py-14">
+      <LangSwitcher className="absolute right-4 top-4 z-20 sm:right-8 sm:top-6" />
       <div className="mx-auto w-full max-w-[520px]">
         <div className="rounded-[32px] border border-white bg-white/95 px-5 py-9 shadow-[0_30px_80px_-24px_rgba(15,27,61,0.22)] sm:px-10 sm:py-11">
           <div className="flex justify-center"><Logo /></div>

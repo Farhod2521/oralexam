@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Field, Input, Select } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import type { Group, User } from "@/lib/types";
 
 export function useFilters() {

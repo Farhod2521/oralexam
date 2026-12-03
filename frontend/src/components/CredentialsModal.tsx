@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { downloadFile } from "@/lib/api";
 import type { Credentials } from "@/lib/types";
 import { Button, Modal, useToast } from "./ui";

@@ -3,7 +3,7 @@
 import clsx, { type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { createContext, useCallback, useContext, useEffect, useId, useState } from "react";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import type { SessionStatus } from "@/lib/types";
 
 export const cn = (...a: ClassValue[]) => twMerge(clsx(a));

@@ -5,7 +5,7 @@ import useSWR from "swr";
 import { FilterBar, useFilters } from "@/components/AdminFilters";
 import { AppShell, PageTitle } from "@/components/AppShell";
 import { Badge, Button, Card, Empty, ErrorBox, PageLoader, ScoreBadge, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { downloadFile, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/time";

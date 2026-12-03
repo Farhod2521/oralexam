@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { EventFeed, ScoreGauge, type FeedItem } from "@/components/exam/EventFeed";
 import { Badge, Button, Card, CardHeader, ErrorBox, Icon, Input, Logo, PageLoader, Select, StatusBadge, Textarea, confirmAsk, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { useAuth, useRequireRole } from "@/lib/auth";
 import { deviceId } from "@/lib/device";

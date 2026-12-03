@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { DebugOverlay } from "@/components/DebugOverlay";
 import { StudentStepper } from "@/components/StudentStepper";
 import { Button, Card, ErrorBox, PageLoader, Spinner } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { loadMediaDevices } from "@/lib/device";

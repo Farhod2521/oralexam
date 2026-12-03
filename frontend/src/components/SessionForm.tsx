@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import useSWR from "swr";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { isoToLocalInput, localInputToIso } from "@/lib/time";
 import type { ExamSession, User, UserBrief } from "@/lib/types";

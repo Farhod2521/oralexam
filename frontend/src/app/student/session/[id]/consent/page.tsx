@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { StudentStepper } from "@/components/StudentStepper";
 import { Button, Card, ErrorBox, PageLoader } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import type { ExamSession } from "@/lib/types";

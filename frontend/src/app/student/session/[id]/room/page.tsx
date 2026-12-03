@@ -11,7 +11,7 @@ import { DebugOverlay } from "@/components/DebugOverlay";
 import { RecordingPill, TopBanner, beep } from "@/components/exam/Banner";
 import { StudentStepper } from "@/components/StudentStepper";
 import { Button, Card, ErrorBox, Icon, Logo, PageLoader, Spinner } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { ApiError, api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { deviceId, loadMediaDevices } from "@/lib/device";

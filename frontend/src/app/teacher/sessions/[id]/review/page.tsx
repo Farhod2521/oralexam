@@ -8,7 +8,7 @@ import { AppShell, PageTitle } from "@/components/AppShell";
 import { eventTitle } from "@/components/exam/EventFeed";
 import { GazeMap, Timeline } from "@/components/review/Timeline";
 import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, Modal, PageLoader, ScoreBadge, Select, Spinner, StatusBadge, Textarea, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { fmtDateTime, fmtDuration, fmtOffset } from "@/lib/time";

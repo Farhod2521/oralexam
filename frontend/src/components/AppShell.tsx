@@ -3,29 +3,30 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import type { Role } from "@/lib/types";
 import { Dropdown, MenuItem } from "./Dropdown";
+import { LangSwitcher } from "./LangSwitcher";
 import { I } from "./icons";
 import { LogoMark } from "./ui";
 
 type NavIcon = keyof typeof I;
 
 const NAV: Record<Role, { href: string; label: string; icon: NavIcon }[]> = {
-  student: [{ href: "/student", label: t.nav.mySessions, icon: "chat" }],
+  student: [{ href: "/student", get label() { return t.nav.mySessions; }, icon: "chat" }],
   teacher: [
-    { href: "/teacher", label: t.nav.sessions, icon: "chat" },
-    { href: "/teacher/groups", label: t.nav.groups, icon: "users" },
+    { href: "/teacher", get label() { return t.nav.sessions; }, icon: "chat" },
+    { href: "/teacher/groups", get label() { return t.nav.groups; }, icon: "users" },
   ],
   admin: [
-    { href: "/admin", label: t.nav.dashboard, icon: "grid" },
-    { href: "/admin/users", label: t.nav.users, icon: "users" },
-    { href: "/admin/sessions", label: t.nav.allSessions, icon: "calendar" },
-    { href: "/admin/results", label: t.nav.results, icon: "chart" },
-    { href: "/admin/tickets", label: t.nav.tickets, icon: "book" },
-    { href: "/admin/settings", label: t.nav.settings, icon: "gear" },
-    { href: "/admin/audit", label: t.nav.audit, icon: "list" },
+    { href: "/admin", get label() { return t.nav.dashboard; }, icon: "grid" },
+    { href: "/admin/users", get label() { return t.nav.users; }, icon: "users" },
+    { href: "/admin/sessions", get label() { return t.nav.allSessions; }, icon: "calendar" },
+    { href: "/admin/results", get label() { return t.nav.results; }, icon: "chart" },
+    { href: "/admin/tickets", get label() { return t.nav.tickets; }, icon: "book" },
+    { href: "/admin/settings", get label() { return t.nav.settings; }, icon: "gear" },
+    { href: "/admin/audit", get label() { return t.nav.audit; }, icon: "list" },
   ],
 };
 
@@ -70,6 +71,7 @@ export function AppShell({ children, wide }: { children: React.ReactNode; wide?:
               );
             })}
           </nav>
+          <LangSwitcher />
           <div className="hidden h-9 w-px bg-slate-200 sm:block" aria-hidden />
           <Dropdown
             align="right"

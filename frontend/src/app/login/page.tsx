@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LangSwitcher } from "@/components/LangSwitcher";
 import { TelegramIcon } from "@/components/TelegramIcon";
 import { ErrorBox, Icon, Logo, Spinner } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { errMsg } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 
@@ -159,6 +160,9 @@ export default function LoginPage() {
 
         {/* O'ng tomon: kirish kartasi */}
         <section className="mx-auto w-full max-w-[520px] shrink-0 lg:mx-0 lg:w-[440px] xl:w-[520px]">
+          <div className="mb-3 flex justify-end">
+            <LangSwitcher />
+          </div>
           <div className="rounded-[32px] border border-white bg-white/95 px-5 py-10 shadow-[0_30px_80px_-24px_rgba(15,27,61,0.22)] backdrop-blur sm:px-12 sm:py-12">
             <div className="flex justify-center">
               <Logo />

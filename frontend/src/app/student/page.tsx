@@ -8,7 +8,7 @@ import { AppShell } from "@/components/AppShell";
 import { I } from "@/components/icons";
 import { Avatar, GradeBadge } from "@/components/SessionTable";
 import { Button, ErrorBox, PageLoader, StatusBadge, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { studentNextStep } from "@/lib/steps";

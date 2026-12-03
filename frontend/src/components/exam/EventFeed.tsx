@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { fmtClock, fmtDuration } from "@/lib/time";
 
 export interface FeedItem {

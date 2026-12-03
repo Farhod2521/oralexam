@@ -7,7 +7,7 @@ import { NewSessionModal } from "@/components/SessionForm";
 import { SessionTable } from "@/components/SessionTable";
 import { FilterBar, useFilters } from "@/components/AdminFilters";
 import { Button, Card, ErrorBox, Field, Input, Modal, PageLoader, Select, Textarea, Toggle, useToast } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { api, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { isoToLocalInput, localInputToIso } from "@/lib/time";

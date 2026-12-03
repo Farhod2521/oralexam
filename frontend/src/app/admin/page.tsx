@@ -5,7 +5,7 @@ import useSWR from "swr";
 import { AppShell, PageTitle } from "@/components/AppShell";
 import { SessionTable } from "@/components/SessionTable";
 import { Badge, Button, Card, CardHeader, Empty, ErrorBox, PageLoader } from "@/components/ui";
-import { t } from "@/i18n/uz";
+import { t } from "@/i18n";
 import { errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { fmtDateTime, tzOffsetMin } from "@/lib/time";
