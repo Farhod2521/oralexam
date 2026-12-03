@@ -148,6 +148,9 @@ class SessionOut(BaseModel):
     teacher_connected: bool = False
     student_stage: str | None = None
     can_enter: bool = False
+    # kirish oynasi (server hisobi): frontend shu bilan ko'rsatadi
+    entry_opens_at: datetime | None = None
+    entry_closes_at: datetime | None = None
     consent_done: bool = False
     precheck_done: bool = False
     calibration_done: bool = False

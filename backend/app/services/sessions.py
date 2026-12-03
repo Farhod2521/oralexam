@@ -2,7 +2,7 @@
 
 import logging
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,20 +69,30 @@ def student_stage(s: ExamSession) -> str:
     return "not_joined"
 
 
+def entry_window(s: ExamSession) -> tuple[datetime | None, datetime | None]:
+    """O'quvchi kira oladigan oraliq: (ochilish, yopilish).
+    Ochilish None — o'qituvchisiz rejim yoqilgan, lekin vaqt oynasi belgilanmagan.
+    Yopilish None — chegara yo'q (oddiy rejim)."""
+    slot = as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
+    g = s.student.group
+    if g and g.teacherless_enabled:
+        start, end = as_utc(g.teacherless_start_at), as_utc(g.teacherless_end_at)
+        # Teacherless rejim faqat aniq vaqt oynasi bilan ochiladi.
+        if not start or not end:
+            return None, None
+        # Har bir talaba o'z vaqti (slot)dan join_early_minutes oldin kira oladi, oyna tugaguncha.
+        return max(start, slot), end
+    return slot, None
+
+
 def can_enter(s: ExamSession) -> bool:
     if s.status not in ACTIVE_STATUSES:
         return False
+    opens, closes = entry_window(s)
+    if opens is None:
+        return False
     now = utcnow()
-    if s.student.group and s.student.group.teacherless_enabled:
-        start = as_utc(s.student.group.teacherless_start_at)
-        end = as_utc(s.student.group.teacherless_end_at)
-        # Teacherless rejim faqat aniq vaqt oynasi bilan ochiladi.
-        if not start or not end:
-            return False
-        # Har bir talaba o'z vaqti (slot)dan join_early_minutes oldin kira oladi, oyna tugaguncha.
-        slot = as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
-        return max(start, slot) <= now < end
-    return now >= as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
+    return opens <= now and (closes is None or now < closes)
 
 
 async def recompute_score(db: AsyncSession, s: ExamSession) -> float:

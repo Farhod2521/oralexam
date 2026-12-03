@@ -66,6 +66,8 @@ export interface ExamSession {
   teacher_connected: boolean;
   student_stage: string | null;
   can_enter: boolean;
+  entry_opens_at?: string | null;
+  entry_closes_at?: string | null;
   consent_done: boolean;
   precheck_done: boolean;
   calibration_done: boolean;

@@ -3,7 +3,7 @@ import uuid
 from app.models import Decision, ExamSession, ProctorEvent, Role, Ticket, User
 from app.schemas import EventOut, SessionOut, TicketOut, UserBrief
 from app.services import storage
-from app.services.sessions import can_enter, event_offset_ms, student_stage
+from app.services.sessions import can_enter, entry_window, event_offset_ms, student_stage
 from app.utils import utcnow
 
 
@@ -46,6 +46,8 @@ def session_out(
         teacher_connected=s.teacher_connected,
         student_stage=student_stage(s) if is_staff else None,
         can_enter=can_enter(s),
+        entry_opens_at=entry_window(s)[0],
+        entry_closes_at=entry_window(s)[1],
         consent_done=bool(c and c.consent_at),
         precheck_done=bool(c and c.precheck_passed_at),
         calibration_done=bool(c and c.calibrated_at),

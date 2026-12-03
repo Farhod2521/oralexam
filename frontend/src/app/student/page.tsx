@@ -18,6 +18,32 @@ import type { ExamSession, Ticket } from "@/lib/types";
 const ACTIVE = ["scheduled", "waiting", "in_progress"];
 const JOIN_EARLY_MS = 10 * 60_000;
 
+type EntryState = "open" | "soon" | "closed" | "unset";
+
+/** Kirish oynasi — server hisoblagan (entry_opens_at/closes_at); eski API uchun zaxira hisob. */
+function entryWindow(s: ExamSession): { opens: number | null; closes: number | null } {
+  if (s.entry_opens_at !== undefined) {
+    return {
+      opens: s.entry_opens_at ? new Date(s.entry_opens_at).getTime() : null,
+      closes: s.entry_closes_at ? new Date(s.entry_closes_at).getTime() : null,
+    };
+  }
+  return { opens: new Date(s.scheduled_at).getTime() - JOIN_EARLY_MS, closes: null };
+}
+
+function entryState(s: ExamSession, now: number): EntryState {
+  if (s.can_enter) return "open";
+  const { opens, closes } = entryWindow(s);
+  if (opens === null) return "unset";
+  if (closes !== null && now >= closes) return "closed";
+  return now >= opens ? "open" : "soon";
+}
+
+function fmtOpens(ms: number, now: number): string {
+  const d = new Date(ms);
+  return d.toDateString() === new Date(now).toDateString() ? fmtTime(d) : fmtDateTime(d);
+}
+
 const HERO_MASK: React.CSSProperties = {
   maskImage: "linear-gradient(to right, transparent 0, #000 22%, #000 100%)",
   WebkitMaskImage: "linear-gradient(to right, transparent 0, #000 22%, #000 100%)",
@@ -107,7 +133,8 @@ function Steps({ s }: { s: ExamSession }) {
 }
 
 function EnterButton({ s, now, big, onTicket }: { s: ExamSession; now: number; big?: boolean; onTicket?: (s: ExamSession) => void }) {
-  const opens = new Date(s.scheduled_at).getTime() - JOIN_EARLY_MS;
+  const { opens } = entryWindow(s);
+  const state = entryState(s, now);
   const cls = clsx(
     "inline-flex w-full items-center justify-center gap-2.5 rounded-2xl font-bold transition",
     big ? "h-14 text-lg" : "h-12 text-base",
@@ -136,14 +163,20 @@ function EnterButton({ s, now, big, onTicket }: { s: ExamSession; now: number; b
   return (
     <button type="button" disabled className={clsx(cls, "cursor-not-allowed bg-slate-100 text-ink-muted")}>
       <I.clock className="h-5 w-5" />
-      {now >= opens ? t.app.loading : t.student.opensAt(fmtTime(new Date(opens)))}
+      {state === "unset"
+        ? t.student.windowUnset
+        : state === "closed"
+          ? t.student.windowClosed
+          : state === "soon" && opens !== null
+            ? t.student.opensAt(fmtOpens(opens, now))
+            : t.app.loading}
     </button>
   );
 }
 
 function NextSessionCard({ s, now, onTicket }: { s: ExamSession; now: number; onTicket?: (s: ExamSession) => void }) {
   const start = new Date(s.scheduled_at).getTime();
-  const opens = start - JOIN_EARLY_MS;
+  const state = entryState(s, now);
   const live = s.status === "in_progress";
   const waiting = s.status === "waiting";
   return (
@@ -192,10 +225,15 @@ function NextSessionCard({ s, now, onTicket }: { s: ExamSession; now: number; on
               </span>
               {live ? t.student.liveNow : t.student.waitingNow}
             </div>
-          ) : now >= opens ? (
+          ) : state === "open" ? (
             <div className="flex items-center gap-3 text-lg font-bold text-brand-800">
               <I.check className="h-6 w-6 text-brand-600" />
               {t.student.openNow}
+            </div>
+          ) : state === "closed" || state === "unset" ? (
+            <div className="flex items-center gap-3 text-base font-bold text-amber-800">
+              <I.clock className="h-6 w-6 text-amber-600" />
+              {state === "closed" ? t.student.windowClosed : t.student.windowUnset}
             </div>
           ) : (
             <div>
@@ -269,8 +307,8 @@ export default function StudentHome() {
   // Kirish vaqti kelganda serverdan yangi holatni (can_enter) darhol olamiz
   useEffect(() => {
     if (!next || next.can_enter) return;
-    const opens = new Date(next.scheduled_at).getTime() - JOIN_EARLY_MS;
-    if (now >= opens && now - lastRefresh.current > 5000) {
+    const { opens, closes } = entryWindow(next);
+    if (opens !== null && now >= opens && (closes === null || now < closes) && now - lastRefresh.current > 5000) {
       lastRefresh.current = now;
       mutate();
     }

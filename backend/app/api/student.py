@@ -34,6 +34,7 @@ from app.services.sessions import (
     start_question,
     ACTIVE_STATUSES,
     can_enter,
+    entry_window,
     get_checks,
     load_session,
     recompute_score,
@@ -144,10 +145,14 @@ def _ensure_student_window(s: ExamSession) -> None:
     if s.status not in ACTIVE_STATUSES:
         raise conflict("Bu suhbat yakunlangan yoki bekor qilingan", "session_closed")
     if not can_enter(s):
-        opens = as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
+        opens, closes = entry_window(s)
+        if opens is None:
+            raise AppError(409, "window_unset", "Kirish vaqti hali belgilanmagan. O'qituvchingizga murojaat qiling.")
+        if closes is not None and utcnow() >= closes:
+            raise AppError(409, "window_closed", "Kirish vaqti tugagan. O'qituvchingizga murojaat qiling.")
         raise AppError(
             409, "too_early",
-            f"Suhbatga belgilangan vaqtdan {settings.join_early_minutes} daqiqa oldin kirish mumkin",
+            "Kirish vaqti hali kelmagan",
             {"opens_at": opens.isoformat()},
         )
 

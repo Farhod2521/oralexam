@@ -146,6 +146,8 @@ export const uz = {
     enter: "Kirish",
     continue: "Davom etish",
     opensAt: (t: string) => `Kirish ${t} dan ochiladi`,
+    windowClosed: "Kirish vaqti tugagan — o'qituvchingizga murojaat qiling",
+    windowUnset: "Kirish vaqti hali belgilanmagan — o'qituvchingizga murojaat qiling",
     duration: (m: number) => `~${m} daqiqa`,
     finished: "Suhbat yakunlangan",
     hello: (name: string) => `Salom, ${name}!`,
