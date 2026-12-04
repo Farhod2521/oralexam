@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     telegram_chat_ids: str = ""  # vergul bilan: 1858379541,123456789
     # Bot webhook'i shu manzilga o'rnatiladi: <public_api_url>/api/v1/telegram/webhook
     public_api_url: str = ""
+    # O'quvchilar savollari shu Telegram chat(lar)ga keladi (vergul bilan); javob — xabarga reply
+    admin_support: str = ""
 
 
 @lru_cache

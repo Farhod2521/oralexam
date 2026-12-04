@@ -195,6 +195,10 @@ async def handle_update(update: dict) -> None:
 
 
 async def _on_message(msg: dict) -> None:
+    from app.services import support  # aylanma importdan qochish
+
+    if await support.handle_admin_message(msg):  # ADMIN_SUPPORT: o'quvchi savollariga javob
+        return
     chat = msg.get("chat") or {}
     if chat.get("type") != "private":
         return

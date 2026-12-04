@@ -134,6 +134,12 @@ export const I = {
       <path d="M12 5v14M5 12h14" />
     </svg>
   ),
+  help: ({ className }: P) => (
+    <svg {...base(className)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.3a2.5 2.5 0 014.85.85c0 1.7-2.45 2.2-2.45 3.6M12 16.9h.01" />
+    </svg>
+  ),
   info: ({ className }: P) => (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <path d="M12 2.5a9.5 9.5 0 100 19 9.5 9.5 0 000-19zm1 14.5h-2v-6h2v6zm0-8h-2V7h2v2z" />

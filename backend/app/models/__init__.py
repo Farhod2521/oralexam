@@ -242,6 +242,21 @@ class Setting(Base):
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
 
 
+class SupportQuestion(Base):
+    """O'quvchining yordam savoli: ADMIN_SUPPORT Telegram'iga yuboriladi, javob reply orqali qaytadi."""
+
+    __tablename__ = "support_questions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
+    answer_seen: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+
+    student: Mapped[User] = relationship(lazy="selectin")
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -261,5 +276,5 @@ class AuditLog(Base):
 __all__ = [
     "AuditLog", "Decision", "EventLabel", "ExamSession", "Grade", "Group", "Marker", "MarkerKind",
     "ProctorEvent", "Recording", "RecordingKind", "RecordingStatus", "RefreshToken", "Role",
-    "SessionCheck", "SessionQuestion", "SessionStatus", "Setting", "Severity", "Ticket", "User",
+    "SessionCheck", "SessionQuestion", "SessionStatus", "Setting", "Severity", "SupportQuestion", "Ticket", "User",
 ]

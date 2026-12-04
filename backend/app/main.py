@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import admin, auth, student, teacher, webhooks
+from app.api import admin, auth, student, support, teacher, webhooks
 from app.api import telegram_bot as telegram_bot_api
 from app.config import settings
 from app.core.errors import AppError, app_error_handler
@@ -62,5 +62,5 @@ async def health():
     return {"ok": True}
 
 
-for r in (auth.router, student.router, teacher.router, admin.router, webhooks.router, telegram_bot_api.router):
+for r in (auth.router, student.router, support.router, teacher.router, admin.router, webhooks.router, telegram_bot_api.router):
     app.include_router(r, prefix="/api/v1")

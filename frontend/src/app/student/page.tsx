@@ -133,7 +133,7 @@ function Steps({ s }: { s: ExamSession }) {
 }
 
 function EnterButton({ s, now, big, onTicket }: { s: ExamSession; now: number; big?: boolean; onTicket?: (s: ExamSession) => void }) {
-  const { opens } = entryWindow(s);
+  const { opens, closes } = entryWindow(s);
   const state = entryState(s, now);
   const cls = clsx(
     "inline-flex w-full items-center justify-center gap-2.5 rounded-2xl font-bold transition",
@@ -166,7 +166,7 @@ function EnterButton({ s, now, big, onTicket }: { s: ExamSession; now: number; b
       {state === "unset"
         ? t.student.windowUnset
         : state === "closed"
-          ? t.student.windowClosed
+          ? t.student.windowClosed(fmtDateTime(new Date(closes ?? now)))
           : state === "soon" && opens !== null
             ? t.student.opensAt(fmtOpens(opens, now))
             : t.app.loading}
@@ -177,6 +177,7 @@ function EnterButton({ s, now, big, onTicket }: { s: ExamSession; now: number; b
 function NextSessionCard({ s, now, onTicket }: { s: ExamSession; now: number; onTicket?: (s: ExamSession) => void }) {
   const start = new Date(s.scheduled_at).getTime();
   const state = entryState(s, now);
+  const { closes } = entryWindow(s);
   const live = s.status === "in_progress";
   const waiting = s.status === "waiting";
   return (
@@ -233,7 +234,7 @@ function NextSessionCard({ s, now, onTicket }: { s: ExamSession; now: number; on
           ) : state === "closed" || state === "unset" ? (
             <div className="flex items-center gap-3 text-base font-bold text-amber-800">
               <I.clock className="h-6 w-6 text-amber-600" />
-              {state === "closed" ? t.student.windowClosed : t.student.windowUnset}
+              {state === "closed" ? t.student.windowClosed(fmtDateTime(new Date(closes ?? now))) : t.student.windowUnset}
             </div>
           ) : (
             <div>

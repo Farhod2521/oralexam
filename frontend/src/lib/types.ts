@@ -175,3 +175,18 @@ export interface Credentials {
   errors: string[];
   created: number;
 }
+
+export interface SupportQuestion {
+  id: number;
+  text: string;
+  answer: string | null;
+  answered_at: string | null;
+  answer_seen: boolean;
+  created_at: string;
+}
+
+export interface SupportList {
+  enabled: boolean;
+  unread: number;
+  items: SupportQuestion[];
+}

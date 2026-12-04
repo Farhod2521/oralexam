@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import type { Role } from "@/lib/types";
 import { Dropdown, MenuItem } from "./Dropdown";
 import { LangSwitcher } from "./LangSwitcher";
+import { SupportButton } from "./SupportButton";
 import { I } from "./icons";
 import { LogoMark } from "./ui";
 
@@ -71,6 +72,7 @@ export function AppShell({ children, wide }: { children: React.ReactNode; wide?:
               );
             })}
           </nav>
+          {user.role === "student" && <SupportButton />}
           <LangSwitcher />
           <div className="hidden h-9 w-px bg-slate-200 sm:block" aria-hidden />
           <Dropdown

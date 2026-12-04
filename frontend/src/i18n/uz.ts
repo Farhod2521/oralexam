@@ -146,7 +146,7 @@ export const uz = {
     enter: "Kirish",
     continue: "Davom etish",
     opensAt: (t: string) => `Kirish ${t} dan ochiladi`,
-    windowClosed: "Kirish vaqti tugagan — o'qituvchingizga murojaat qiling",
+    windowClosed: (t: string) => `Kirish vaqti ${t} da tugagan — o'qituvchingizga murojaat qiling`,
     windowUnset: "Kirish vaqti hali belgilanmagan — o'qituvchingizga murojaat qiling",
     duration: (m: number) => `~${m} daqiqa`,
     finished: "Suhbat yakunlangan",
@@ -650,6 +650,20 @@ Suhbat yozuvlari (video), hodisalar, suratlar va qo'yilgan baho ham butunlay o'c
   // Backend xato kodlari (bo'sh bo'lsa server matni ko'rsatiladi)
   errors: {} as Record<string, string>,
   lang: { switch: "Tilni tanlash" },
+  support: {
+    button: "Savol berish",
+    title: "Savolingiz bormi?",
+    hint: "Tushunmagan narsangizni yozing — javob shu yerda, savolingiz ostida chiqadi (Telegram bog'langan bo'lsa, botga ham keladi).",
+    placeholder: "Savolingizni yozing…",
+    send: "Yuborish",
+    sent: "Savol yuborildi. Javobni shu yerda kuting.",
+    history: "Savollaringiz",
+    empty: "Hali savol yubormagansiz",
+    waiting: "Javob kutilmoqda…",
+    answer: "Javob",
+    disabled: "Savol yuborish hozircha o'chirilgan",
+    newAnswer: "Yangi javob",
+  },
 };
 
 export type Dict = typeof uz;
