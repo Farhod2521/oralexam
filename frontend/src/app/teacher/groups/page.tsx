@@ -9,7 +9,7 @@ import { AppShell, PageTitle } from "@/components/AppShell";
 import { I } from "@/components/icons";
 import { Card, ErrorBox, PageLoader, Toggle, useToast, Input, Button } from "@/components/ui";
 import { t } from "@/i18n";
-import { api, errMsg, fetcher } from "@/lib/api";
+import { api, downloadFile, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 
 const localInput = (iso: string | null) => {
@@ -32,6 +32,7 @@ export default function TeacherGroupsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [students, setStudents] = useState<Record<string, GroupStudent[]>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [zipBusy, setZipBusy] = useState(false);
   const [times, setTimes] = useState<Record<string, { start: string; end: string }>>({});
   useEffect(() => { if (data) setTimes(Object.fromEntries(data.map((g) => [g.id, { start: localInput(g.teacherless_start_at), end: localInput(g.teacherless_end_at) }]))); }, [data]);
   const showStudents = async (id: string) => {
@@ -66,9 +67,18 @@ export default function TeacherGroupsPage() {
       await loadStudents(g.id); setOpen(g.id);
     } catch (e) { toast(errMsg(e), "err"); } finally { setBusy(null); }
   };
+  const downloadAttendance = async () => {
+    setZipBusy(true);
+    try { await downloadFile("/teacher/groups/attendance.zip", "davomat_guruhlar.zip"); }
+    catch (e) { toast(errMsg(e), "err"); } finally { setZipBusy(false); }
+  };
   if (!ready) return <PageLoader />;
   return <AppShell wide>
-    <PageTitle title={t.teacher.groupsTitle} sub={t.teacher.groupsSub} />
+    <PageTitle title={t.teacher.groupsTitle} sub={t.teacher.groupsSub} actions={
+      <Button variant="secondary" loading={zipBusy} title={t.teacher.attendanceZipHint} onClick={downloadAttendance}>
+        <I.download className="h-[18px] w-[18px]" />{t.teacher.attendanceZip}
+      </Button>
+    } />
     {error && <ErrorBox>{errMsg(error)}</ErrorBox>}
     {!data ? <PageLoader /> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {data.map((g) => <Card key={g.id} className="overflow-hidden">

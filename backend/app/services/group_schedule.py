@@ -9,7 +9,7 @@ import zipfile
 from datetime import datetime, timedelta, timezone
 
 from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -126,6 +126,62 @@ async def credentials_zip(db: AsyncSession, site_url: str = "") -> bytes:
             students = await group_students(db, g.id)
             if students:
                 zf.writestr(f"{_safe_name(g.name)}.xlsx", group_xlsx(g, students, site_url))
+    return buf.getvalue()
+
+
+ATT_LABELS = {
+    "uz": {"title": "Davomat ro'yxati", "group": "Guruh", "date": "Sana", "cols": ["№", "Familiya Ism", "Guruh", "Davomat", "Izoh"],
+           "file": "davomat", "sheet": "Davomat"},
+    "ru": {"title": "Список посещаемости", "group": "Группа", "date": "Дата", "cols": ["№", "Фамилия Имя", "Группа", "Посещаемость", "Примечание"],
+           "file": "davomat", "sheet": "Посещаемость"},
+}
+
+
+def attendance_xlsx(group: Group, students: list[User]) -> bytes:
+    """Davomat uchun guruh ro'yxati: №, F.I.Sh., guruh va bo'sh belgi ustunlari (chop etishga moslangan)."""
+    L = ATT_LABELS.get(group.language, ATT_LABELS["uz"])
+    wb = Workbook()
+    ws = wb.active
+    ws.title = L["sheet"]
+    ws.append([f"{L['title']} — {L['group']}: {group.name}"])
+    ws["A1"].font = Font(bold=True, size=14)
+    ws.append([f"{L['date']}: ____________________"])
+    ws.append([])
+    ws.append(L["cols"])
+    hdr = ws.max_row
+    thin = Side(style="thin", color="94A3B8")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    for c in ws[hdr]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="0F766E")
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = border
+    for i, u in enumerate(students, 1):
+        ws.append([i, u.full_name, group.name, "", ""])
+        for c in ws[ws.max_row]:
+            c.border = border
+        ws.row_dimensions[ws.max_row].height = 22
+        ws.cell(ws.max_row, 1).alignment = Alignment(horizontal="center")
+    for col, w in zip("ABCDE", (6, 44, 16, 16, 22)):
+        ws.column_dimensions[col].width = w
+    ws.print_title_rows = f"{hdr}:{hdr}"
+    ws.page_setup.orientation = "portrait"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+async def attendance_zip(db: AsyncSession) -> bytes:
+    """Har bir guruh uchun alohida davomat xlsx'i (faol talabalar, F.I.Sh. tartibida) — bitta ZIP."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for g in (await db.execute(select(Group).order_by(Group.name))).scalars().all():
+            students = await group_students(db, g.id, active_only=True)
+            if students:
+                zf.writestr(f"{_safe_name(g.name)}_davomat.xlsx", attendance_xlsx(g, students))
     return buf.getvalue()
 
 

@@ -54,7 +54,7 @@ from app.schemas import (
 from app.services import session_export, storage
 from app.services import tickets as tickets_svc
 from app.services.audit import audit
-from app.services.group_schedule import credentials_zip, group_students, latest_sessions, now_stamp, schedule_group
+from app.services.group_schedule import attendance_zip, credentials_zip, group_students, latest_sessions, now_stamp, schedule_group
 from app.services.sessions import (
     start_question,
     close_open_events,
@@ -280,6 +280,16 @@ async def teacher_groups_credentials(user: User = Depends(require_teacher), db: 
     await db.commit()
     return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="guruhlar_login_parol_{now_stamp()}.zip"'})
+
+
+@router.get("/teacher/groups/attendance.zip")
+async def teacher_groups_attendance(user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
+    """Davomat uchun: har bir guruh — alohida xlsx (№, F.I.Sh., guruh), hammasi bitta ZIP'da."""
+    data = await attendance_zip(db)
+    await audit(db, "attendance_zip_downloaded", actor_id=user.id)
+    await db.commit()
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="davomat_guruhlar_{now_stamp()}.zip"'})
 
 
 @router.get("/teacher/groups/{group_id}/students", response_model=list[GroupStudentOut])

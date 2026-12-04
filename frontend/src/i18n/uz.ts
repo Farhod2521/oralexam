@@ -366,6 +366,8 @@ export const uz = {
     title: "Suhbatlar",
     groupsTitle: "Guruhlar ro'yxati",
     groupsSub: "Guruhlar uchun o'qituvchisiz javob berish rejimini boshqaring",
+    attendanceZip: "Davomat ro'yxati (ZIP)",
+    attendanceZipHint: "Har bir guruh uchun alohida Excel fayl: №, familiya ism, guruh",
     students: "talaba",
     teacherlessTitle: "O'qituvchisiz javob berish",
     teacherlessOn: "Yoqilgan: vaqt kelganda yozuv avtomatik boshlanadi",
