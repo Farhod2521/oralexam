@@ -12,7 +12,7 @@ import { useRequireRole } from "@/lib/auth";
 import { fmtDateTime, isoToLocalInput, localInputToIso } from "@/lib/time";
 import type { SessionStatus } from "@/lib/types";
 
-type Action = "reopen" | "new" | "restart" | "retake" | "live" | "no_teacher";
+type Action = "reopen" | "new" | "restart" | "retake" | "live" | "no_teacher" | "open" | "retaken";
 
 interface PlanRow {
   student_id: string;
@@ -81,6 +81,8 @@ const ACTION_TONE: Record<Action, string> = {
   retake: "bg-rose-50 text-rose-700 ring-rose-200",
   live: "bg-slate-100 text-slate-600 ring-slate-200",
   no_teacher: "bg-red-50 text-red-700 ring-red-200",
+  open: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  retaken: "bg-emerald-50 text-emerald-700 ring-emerald-200",
 };
 
 const REASON_TONE = { problem: "red", retake: "purple", pending: "blue" } as const;

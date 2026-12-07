@@ -194,15 +194,20 @@ async def test_admin_retake_all_groups_adds_unfinished(client, world, login_as):
 def test_default_draft_parses():
     from app.api.admin_retake import DEFAULT_DRAFT
 
-    names = ["BIAr-26", "BIKLr-26", "MKr-26", "QMUHr-26"]
+    names = ["BIAr-26", "BIKLr-26", "MKr-26", "QMUHr-26", "QMATo'-26", "QMUHo'-26", "IOo'-26", "SHTa-26"]
     groups = [Group(id=uuid.uuid4(), name=n) for n in names]
     blocks, warnings = retake.parse_text(DEFAULT_DRAFT, groups)
     assert not warnings and [b.group.name for b in blocks] == names
-    sec = {i.name: i.section for b in blocks for i in b.items}
+    sec = {i.name: i.section for b in blocks for i in b.items if b.group.name != "SHTa-26"}
     assert sec["Zufarova Madina Dilshod qizi"] == "problem"
     assert sec["Jadigerova Nurjaxan Ulugbek qizi"] == "missing"
     assert sec["Mansurov Ravshan Ruslanovich"] == "missing"
-    assert sum(len(b.items) for b in blocks) == 13
+    assert sec["Jalolova Ra'noxon Oyto'ra qizi"] == "problem"
+    assert sec["Baymanova Rano Rashitovna"] == "problem"
+    assert sec["Kamalova Fotima Begimbay kizi"] == "missing"
+    assert sec["Arabjonov Quvonchbek Nodirbek o'g'li"] == "problem"
+    assert sum(len(b.items) for b in blocks) == 13 + 6 + 7 + 4 + 2
+    assert retake.name_words("Kamalova Fotima Begimbay kizi") == retake.name_words("Kamalova Fotima Begimbay qizi")
 
 
 @pytest.mark.asyncio
@@ -218,3 +223,33 @@ async def test_new_default_draft_replaces_sent_one(client, world, login_as):
     assert r["text"] == DEFAULT_DRAFT and r["sent_at"]
     await client.put("/api/v1/admin/retake/draft", headers=h, json={"text": "tahrirlangan"})
     assert (await client.get("/api/v1/admin/retake/draft", headers=h)).json()["text"] == "tahrirlangan"
+
+
+@pytest.mark.asyncio
+async def test_already_opened_and_retaken_are_not_touched(client, world, login_as):
+    """Oldingi qayta ochishda ochilgan (oyna hali tugamagan) va qayta topshirib bo'lgan talabalarga tegilmaydi."""
+    now = utcnow()
+    async with SessionLocal() as db:
+        g = Group(name="QMATo'-26")
+        db.add(g)
+        await db.flush()
+        users = {}
+        for key, name in [("o", "Ochiq Talaba"), ("r", "Qaytgan Talaba"), ("x", "Eskirgan Talaba")]:
+            users[key] = User(role=Role.student, username=key, full_name=name, password_hash="x", group_id=g.id)
+        db.add_all(users.values())
+        await db.flush()
+
+        def sess(u, status, closes):
+            sid = uuid.uuid4()
+            db.add(ExamSession(id=sid, teacher_id=world["t1"].id, student_id=u.id, subject="Fan", duration_min=20,
+                               scheduled_at=now - timedelta(hours=3), entry_closes_at=closes, room_name=f"exam-{sid}",
+                               status=status, ended_at=now - timedelta(hours=1) if status in retake.DONE else None))
+        sess(users["o"], SessionStatus.scheduled, now + timedelta(hours=20))   # hozir ochiq
+        sess(users["r"], SessionStatus.finished, now + timedelta(hours=20))    # qayta topshirib bo'lgan
+        sess(users["x"], SessionStatus.scheduled, now - timedelta(hours=1))    # oyna tugagan — qayta ochiladi
+        await db.commit()
+    text = "QMATo'-26\nmuammo bo'lganlar:\nOchiq Talaba\nQaytgan Talaba\nEskirgan Talaba\n"
+    h = await login_as("admin")
+    plan = (await client.post("/api/v1/admin/retake/preview", headers=h, json={"text": text})).json()
+    acts = {r["username"]: r["action"] for r in plan["groups"][0]["rows"]}
+    assert acts == {"o": "open", "r": "retaken", "x": "reopen"}

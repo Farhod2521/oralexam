@@ -177,6 +177,8 @@ export const ru: Dict = {
       retake: "Старый результат удалится, экзамен откроется снова",
       live: "Сейчас идёт — не трогаем",
       no_teacher: "Учитель не определён — пропуск",
+      open: "Экзамен уже открыт — не трогаем",
+      retaken: "Уже пересдал — не трогаем",
     } as Record<string, string>,
     reason: { problem: "Проблема видео/звука", retake: "Пересдача", pending: "Не сдавал" } as Record<string, string>,
     fuzzy: (w: string) => `приблизительно: «${w}»`,

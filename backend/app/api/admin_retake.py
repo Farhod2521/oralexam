@@ -30,7 +30,7 @@ STALE_REC = timedelta(minutes=10)  # tugaganiga shuncha bo'lgan "faol" yozuv —
 # Tayyorlab qo'yilgan ro'yxat (o'qituvchilar tekshiruvidan keyin). Yuborilgach qoralama tozalanadi.
 # Yangi ro'yxat tayyorlanganda DEFAULT_DRAFT_ID ni o'zgartiring — serverdagi eski/bo'sh qoralama
 # o'rniga shu ro'yxat bir marta ko'rsatiladi.
-DEFAULT_DRAFT_ID = "2026-12-07-r"
+DEFAULT_DRAFT_ID = "2026-12-07-r4"
 DEFAULT_DRAFT = """BIAr-26
 topshirmaganlar:
 Sherikbayev Alinur Alisher o'g'li
@@ -58,6 +58,40 @@ Iskandarov Sarvar Erali o'g'li
 qayta topshirishi kerak (topshirgan, lekin javob yozilmagan):
 Odilov Kamoliddin Bahodir o'g'li
 Mansurov Ravshan Ruslanovich
+
+QMATo'-26
+kirmaganlar:
+Zaribova Sarvinoz Umidbek qizi
+Xujayeva Iroda Ibroxim qizi
+Usmonova Ma'muraxon Xabibulla qizi
+vazifani yozishda muammo bo'lganlar:
+Xamidullayev Abdujalil Nurilla o'g'li
+Normatov Anvar Akbar o'g'li
+Baymanova Rano Rashitovna
+
+QMUHo'-26
+topshirmaganlar:
+Ulashov Eshdavlat Kamol o'g'li
+Sultonov Baxtiyor Aliddin o'g'li
+Karimov Abduxoliq Abduvosib o'g'li
+vazifani yuklashda xato bo'lganlar:
+Yodgorova Zuxra Baxrom qizi
+Shafi Mehnush Mahammadyasin qizi
+Quvondiqova Nafisa O'ral qizi
+Jalolova Ra'noxon Oyto'ra qizi
+
+IOo'-26
+kirmaganlar:
+Kamalova Fotima Begimbay kizi
+video yuklashda xatolik bo'lganlar:
+Shokirov Saidmurod Soibjon o'g'li
+Roziqov Sodiqjon Maqsud o'g'li
+Arabjonov Quvonchbek Nodirbek o'g'li
+
+SHTa-26
+qayta topshiradiganlar:
+Arabjonov Quvonchbek Nodirbek o'g'li
+Ergasheva Ozoda Abduxalil qizi
 """
 
 

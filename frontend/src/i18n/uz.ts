@@ -174,6 +174,8 @@ export const uz = {
       retake: "Eski natija o'chirilib, qayta ochiladi",
       live: "Hozir jonli — tegilmaydi",
       no_teacher: "O'qituvchi aniqlanmadi — o'tkaziladi",
+      open: "Imtihoni allaqachon ochiq — tegilmaydi",
+      retaken: "Qayta topshirib bo'lgan — tegilmaydi",
     } as Record<string, string>,
     reason: { problem: "Video/ovoz muammo", retake: "Qayta topshiradi", pending: "Topshirmagan" } as Record<string, string>,
     fuzzy: (w: string) => `taxminiy: «${w}»`,

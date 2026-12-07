@@ -139,11 +139,16 @@ def _apos(s: str) -> str:
     return _APOS.sub("'", s)
 
 
+# Otasining ismi qo'shimchasi turlicha yoziladi: "kizi" = "qizi", "ogli"/"ugli" = "o'g'li"
+_SUFFIX = {"kizi": "qizi", "qizi": "qizi", "o'g'li": "o'g'li", "og'li": "o'g'li", "o'gli": "o'g'li",
+           "ogli": "o'g'li", "ugli": "o'g'li", "ug'li": "o'g'li", "u'g'li": "o'g'li"}
+
+
 def name_words(s: str) -> list[str]:
     s = _apos(s).lower()
     s = re.sub(r"\([^)]*\)", " ", s)
     s = re.sub(r"[^\w'\-]+", " ", s)
-    return [w for w in (x.strip("'-") for x in s.split()) if w]
+    return [_SUFFIX.get(w, w) for w in (x.strip("'-") for x in s.split()) if w]
 
 
 def _section(header: str) -> str:
@@ -254,7 +259,7 @@ def match_name(q: list[str], cands: list[tuple[User, list[str]]], fuzzy: bool) -
 @dataclass
 class Row:
     student: User
-    action: str                  # reopen | restart | new | retake | live | no_teacher
+    action: str                  # reopen | restart | new | retake | live | no_teacher | open | retaken
     session: ExamSession | None
     listed: str | None = None    # ro'yxatdagi bo'lim (missing/problem/add) yoki None — avtomatik
     how: str | None = None       # exact/prefix/fuzzy — ism qanday topildi
@@ -339,6 +344,7 @@ async def build_plan(db: AsyncSession, text: str, all_groups: bool = False) -> P
         tpl_subject = Counter(s.subject for s in gs).most_common(1)
         tpl_dur = Counter(s.duration_min for s in gs).most_common(1)
         rows: list[Row] = []
+        now = utcnow()
         pool = {u.id: u for u in members if u.is_active}
         pool.update({x["student"].id: x["student"] for x in listed.values()})
         for u in sorted(pool.values(), key=lambda x: x.full_name):
@@ -351,9 +357,14 @@ async def build_plan(db: AsyncSession, text: str, all_groups: bool = False) -> P
             if s is None:
                 action = "new"
             elif s.status in PENDING:
-                action = "reopen"
+                # Oldingi qayta ochishda berilgan oyna hali tugamagan — imtihoni ochiq, qayta tegilmaydi
+                action = "open" if s.entry_closes_at and as_utc(s.entry_closes_at) > now else "reopen"
             elif s.status == SessionStatus.in_progress:
                 action = "live" if is_live(s) else "restart"
+            elif s.entry_closes_at:
+                # Bu suhbatning o'zi qayta topshirish edi va talaba uni topshirib bo'lgan —
+                # yangi natijani o'chirmaymiz (zarur bo'lsa o'qituvchi alohida qayta topshirish belgilaydi)
+                action = "retaken"
             else:
                 action = "retake"
             teacher_id = s.teacher_id if s else (tpl_teacher[0][0] if tpl_teacher else None)
