@@ -396,6 +396,41 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
     lastAlertRef.current = key;
   }, [alertType, cfg.thresholds.sound_alert]);
 
+  // ---- o'qituvchisiz rejim: suhbatni (yozuvni) boshlash ----
+  // Odatda server webhook orqali o'zi boshlaydi; boshlay olmasa (egress band, chala urinish va h.k.)
+  // sahifa o'zi qayta-qayta urinadi, xato bo'lsa sababini va "Qayta urinish" tugmasini ko'rsatadi.
+  const [tlErr, setTlErr] = useState<string | null>(null);
+  const tlBusy = useRef(false);
+  const tlFails = useRef(0);
+  const tlStart = useCallback(async () => {
+    if (tlBusy.current) return;
+    tlBusy.current = true;
+    try {
+      const r = await api<{ status: string; recording_started_at: string | null }>(`/sessions/${session.id}/start-teacherless`, { method: "POST", noRedirect: true });
+      tlFails.current = 0;
+      setTlErr(null);
+      setState((s) => ({ ...s, status: r.status, recording_started_at: r.recording_started_at }));
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : undefined;
+      tlFails.current += 1;
+      // "boshlanmoqda" — normal holat; kamera hali ulanmagan bo'lsa ham bir oz kutamiz
+      if (code === "starting" || (code === "student_camera_missing" && tlFails.current < 4)) setTlErr(null);
+      else setTlErr(errMsg(e));
+    } finally {
+      tlBusy.current = false;
+    }
+  }, [session.id]);
+  const camPublished = !!camPub;
+  useEffect(() => {
+    if (!session.teacherless || phase !== "waiting" || conn !== ConnectionState.Connected || !camPublished) return;
+    const first = setTimeout(tlStart, 2500);
+    const iv = setInterval(tlStart, 6000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(iv);
+    };
+  }, [session.teacherless, phase, conn, camPublished, tlStart]);
+
   const level = snap?.level ?? "ok";
   const finishTeacherless = async () => {
     if (finishing || !confirm(t.room.finishTeacherlessConfirm)) return;
@@ -602,6 +637,19 @@ function StudentRoom({ session, cfg, debug }: { session: ExamSession; cfg: Proct
           </div>
           <p className="text-ink-soft">{session.teacherless ? t.room.teacherlessWaiting : t.room.waitingText}</p>
           <p className="mt-2 text-sm text-ink-muted">{session.subject} · {session.teacher.full_name}</p>
+          {session.teacherless && conn === ConnectionState.Connected && (
+            tlErr ? (
+              <div className="mt-5 space-y-3">
+                <ErrorBox>{tlErr}</ErrorBox>
+                <Button onClick={() => void tlStart()}>{t.room.teacherlessRetry}</Button>
+              </div>
+            ) : (
+              <div className="mt-5 inline-flex items-center gap-2.5 rounded-xl bg-brand-50 px-4 py-2.5 text-sm font-semibold text-brand-700">
+                <Spinner className="h-4 w-4" />
+                {t.room.teacherlessStarting}
+              </div>
+            )
+          )}
           {hasQ && (
             <div className="mt-6 rounded-3xl border border-brand-200 bg-white p-5 text-left shadow-sm">
               <div className="flex items-center justify-between gap-3">

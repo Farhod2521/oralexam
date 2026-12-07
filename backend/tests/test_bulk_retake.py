@@ -2,6 +2,7 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import ExamSession, SessionStatus, User
@@ -58,6 +59,33 @@ async def test_bulk_retake_reschedules_and_notifies(client, world, login_as, mon
     r = await client.get("/api/v1/me/sessions", headers=await login_as("s2"))
     pending = [s for s in r.json() if s["status"] == "scheduled"]
     assert len(pending) == 1 and pending[0]["can_enter"]
+
+
+@pytest.mark.asyncio
+async def test_single_retake_deletes_old_session_and_video(client, world, login_as, monkeypatch):
+    from app.models import Recording, RecordingKind, RecordingStatus
+    from app.services import storage
+
+    removed: list[str] = []
+    monkeypatch.setattr(storage, "remove_prefix", lambda p: removed.append(p))
+    old_id = world["session"].id
+    async with SessionLocal() as db:
+        s = await db.get(ExamSession, old_id)
+        s.status, s.started_at, s.ended_at = SessionStatus.finished, utcnow(), utcnow()
+        db.add(Recording(session_id=old_id, kind=RecordingKind.composite, status=RecordingStatus.failed,
+                         s3_key=f"sessions/{old_id}/composite.mp4"))
+        await db.commit()
+
+    at = utcnow() + timedelta(days=1)
+    r = await client.post(f"/api/v1/sessions/{old_id}/retake", headers=await login_as("t1"),
+                          json={"scheduled_at": at.isoformat(), "duration_min": 20})
+    assert r.status_code == 200, r.text
+    new_id = r.json()["id"]
+    assert new_id != str(old_id) and r.json()["status"] == "scheduled"
+    assert removed == [f"sessions/{old_id}/"]
+    async with SessionLocal() as db:
+        assert await db.get(ExamSession, old_id) is None
+        assert (await db.execute(select(Recording).where(Recording.session_id == old_id))).first() is None
 
 
 @pytest.mark.asyncio

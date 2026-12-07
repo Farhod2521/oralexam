@@ -313,6 +313,8 @@ export const ru: Dict = {
     teacherVideoOff: "Камера преподавателя выключена",
     teacherlessTitle: "Ответ без преподавателя",
     teacherlessWaiting: "Пора отвечать. Ваши камера и микрофон записываются.",
+    teacherlessStarting: "Запись начинается, подождите несколько секунд...",
+    teacherlessRetry: "Повторить",
     finishTeacherless: "Завершить",
     finishTeacherlessConfirm: "Завершить ответ? Запись будет сохранена.",
     nowAnswering: (n: number, total: number) => `Сейчас вы отвечаете на вопрос ${n} (${n}/${total})`,
@@ -433,6 +435,7 @@ export const ru: Dict = {
     retakeSchedule: "Назначить пересдачу",
     retakeDatePrompt: "Введите новую дату и время (ГГГГ-ММ-ДДTЧЧ:ММ)",
     retakeScheduled: "Назначено новое собеседование для пересдачи",
+    retakeDeletesOld: "Старое собеседование будет полностью удалено с сервера вместе с видео, событиями и оценкой, вместо него создастся новое.",
     bulkRetake: {
       button: "Пересдача",
       title: "Пересдача",

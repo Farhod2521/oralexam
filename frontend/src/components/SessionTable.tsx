@@ -391,6 +391,7 @@ export function SessionTable({
         {retakeSession && <div className="space-y-4">
           <p className="text-sm text-ink-soft"><b>{retakeSession.student.full_name}</b><br />{retakeSession.subject}</p>
           <label className="block"><span className="mb-1.5 block text-sm font-medium text-ink-soft">Yangi sana va vaqt</span><Input type="datetime-local" value={retakeAt} onChange={(e) => setRetakeAt(e.target.value)} /></label>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{t.teacher.retakeDeletesOld}</div>
           <ErrorBox>{retakeError}</ErrorBox>
         </div>}
       </Modal>

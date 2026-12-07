@@ -419,6 +419,16 @@ async def delete_session(
     Ketayotgan suhbatni (va yozuvi hali yakunlanmaganini) o'chirib bo'lmaydi — avval yakunlash kerak.
     """
     s = await load_session(db, session_id, user)
+    info = await _purge_session(db, s)
+    await audit(db, "session_deleted", actor_id=user.id, entity_type="session", entity_id=session_id,
+                data=info, ip=client_ip(request))
+    await db.commit()
+    return {"ok": True}
+
+
+async def _purge_session(db: AsyncSession, s: ExamSession) -> dict:
+    """Suhbatni fayllari (video, suratlar), hodisalari, markerlari va bahosi bilan o'chiradi.
+    Commit chaqiruvchida. Qaytaradi: audit uchun qisqa ma'lumot."""
     if s.status == SessionStatus.in_progress:
         raise conflict("Suhbat hozir davom etmoqda. Avval uni yakunlang.", "not_deletable")
     recs = (await db.execute(select(Recording).where(Recording.session_id == s.id))).scalars().all()
@@ -444,10 +454,7 @@ async def delete_session(
     for model in (ProctorEvent, Recording, Marker):
         await db.execute(sa_delete(model).where(model.session_id == s.id))
     await db.delete(s)
-    await audit(db, "session_deleted", actor_id=user.id, entity_type="session", entity_id=session_id,
-                data=info, ip=client_ip(request))
-    await db.commit()
-    return {"ok": True}
+    return info
 
 
 # ---------- Savollar ----------
@@ -485,22 +492,28 @@ async def create_retake(
     session_id: uuid.UUID, body: RetakeCreateIn, request: Request,
     user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db),
 ):
-    """O'qituvchi tugagan suhbat uchun yangi qayta topshirish seansini belgilaydi."""
+    """O'qituvchi tugagan suhbat uchun yangi qayta topshirish seansini belgilaydi.
+
+    Eski suhbat videolari, hodisalari va bahosi bilan serverdan butunlay o'chiriladi —
+    ro'yxatda o'quvchining faqat yangi suhbati qoladi."""
     old = await load_session(db, session_id, user)
     _staff_session_check(old, user)
     if old.status not in (SessionStatus.finished, SessionStatus.graded):
         raise conflict("Qayta topshirish faqat tugagan suhbat uchun mumkin", "retake_unavailable")
+    teacher_id, student_id, subject = old.teacher_id, old.student_id, old.subject
+    info = await _purge_session(db, old)
+    await db.flush()  # eski suhbat avval o'chsin
     new_id = uuid.uuid4()
     new_session = ExamSession(
-        id=new_id, teacher_id=old.teacher_id, student_id=old.student_id,
-        subject=old.subject, scheduled_at=body.scheduled_at,
+        id=new_id, teacher_id=teacher_id, student_id=student_id,
+        subject=subject, scheduled_at=body.scheduled_at,
         duration_min=body.duration_min, room_name=f"exam-{new_id}",
         show_questions_to_student=True, created_by=user.id,
     )
     db.add(new_session)
-    old.retake_requested_at = utcnow()
-    await audit(db, "retake_scheduled", actor_id=user.id, entity_type="session", entity_id=old.id,
-                data={"new_session_id": str(new_id), "scheduled_at": body.scheduled_at.isoformat()}, ip=client_ip(request))
+    await audit(db, "retake_scheduled", actor_id=user.id, entity_type="session", entity_id=session_id,
+                data={"new_session_id": str(new_id), "scheduled_at": body.scheduled_at.isoformat(),
+                      "old_deleted": info}, ip=client_ip(request))
     await db.commit()
     await db.refresh(new_session)
     return session_out(new_session, user)

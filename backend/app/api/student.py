@@ -39,6 +39,7 @@ from app.services.sessions import (
     load_session,
     recompute_score,
     start_recordings,
+    start_teacherless,
     stop_recordings,
     close_open_events,
     refresh_review_ready,
@@ -243,6 +244,22 @@ async def precheck_token(session_id: uuid.UUID, user: User = Depends(require_stu
     identity = f"precheck-{user.id}"
     tok = lks.make_token(identity, user.full_name, room, publish_sources=["camera", "microphone"], ttl_min=5)
     return LiveKitTokenOut(token=tok, ws_url=settings.livekit_public_url, room=room, identity=identity)
+
+
+@router.post("/sessions/{session_id}/start-teacherless")
+async def begin_teacherless(
+    session_id: uuid.UUID,
+    user: User = Depends(require_student), db: AsyncSession = Depends(get_db),
+):
+    """O'qituvchisiz suhbatni boshlash (yozuv + "jarayonda"). Webhook boshlay olmasa o'quvchi sahifasi
+    shu bilan qayta urinadi. Takror chaqirish xavfsiz: boshlangan bo'lsa shunchaki holatni qaytaradi."""
+    s = await load_session(db, session_id, user)
+    _ensure_student_window(s)
+    try:
+        await start_teacherless(db, s)
+    finally:
+        await db.commit()  # chala urinishlardan qolgan yozuvlar holati ham saqlansin
+    return {"status": s.status.value, "recording_started_at": s.recording_started_at}
 
 
 @router.post("/sessions/{session_id}/finish-teacherless", response_model=SessionOut)

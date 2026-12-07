@@ -310,6 +310,8 @@ export const uz = {
     teacherVideoOff: "O'qituvchi kamerasi o'chiq",
     teacherlessTitle: "O'qituvchisiz javob berish",
     teacherlessWaiting: "Javob berish vaqti keldi. Kamera va mikrofoningiz yozib olinadi.",
+    teacherlessStarting: "Yozib olish boshlanmoqda, bir necha soniya kuting...",
+    teacherlessRetry: "Qayta urinish",
     finishTeacherless: "Tugatish",
     finishTeacherlessConfirm: "Javobingizni tugatasizmi? Yozuv saqlanadi.",
     nowAnswering: (n: number, total: number) => `Hozir ${n}-savolga javob beryapsiz (${n}/${total})`,
@@ -430,6 +432,7 @@ Suhbat yozuvlari (video), hodisalar, suratlar va qo'yilgan baho ham butunlay o'c
     retakeSchedule: "Qayta topshirish belgilash",
     retakeDatePrompt: "Yangi sana va vaqtni kiriting (YYYY-MM-DDTHH:MM)",
     retakeScheduled: "Qayta topshirish uchun yangi suhbat belgilandi",
+    retakeDeletesOld: "Eski suhbat videosi, hodisalari va bahosi bilan serverdan butunlay o'chiriladi, o'rniga yangi suhbat yaratiladi.",
     bulkRetake: {
       button: "Qayta topshirish",
       title: "Qayta topshirish",

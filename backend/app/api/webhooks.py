@@ -23,7 +23,7 @@ from app.services import livekit_service as lks
 from app.services import presence
 from app.services.audit import audit
 from app.services.queue import enqueue
-from app.services.sessions import recompute_score, refresh_review_ready, start_recordings
+from app.services.sessions import recompute_score, refresh_review_ready, start_teacherless
 from app.utils import ms_between, utcnow
 
 router = APIRouter(tags=["webhooks"])
@@ -121,23 +121,10 @@ async def _maybe_start_teacherless(db: AsyncSession, event_or_session) -> None:
         return
     if not s.student.group or not s.student.group.teacherless_enabled or not s.ticket_id or not s.questions:
         return
-    video, audio = await lks.find_student_tracks(s.room_name, s.student_id)
-    if not video:
-        return
-    existing = (await db.execute(select(Recording).where(Recording.session_id == s.id))).scalars().all()
-    if existing:
-        return
     try:
-        await start_recordings(db, s)
-    except Exception as e:  # noqa: BLE001
-        log.warning("Teacherless recording start failed for %s: %s", s.id, e)
-        return
-    now = utcnow()
-    s.status = SessionStatus.in_progress
-    s.started_at = now
-    s.recording_started_at = now
-    await audit(db, "teacherless_session_started", actor_id=s.student_id, entity_type="session", entity_id=s.id)
-    await db.flush()
+        await start_teacherless(db, s)
+    except Exception as e:  # noqa: BLE001 — o'quvchi sahifasi /start-teacherless bilan qayta urinadi
+        log.info("Teacherless sessiya webhook orqali boshlanmadi %s: %s", s.id, e)
 
 
 async def _track_unpublished(db: AsyncSession, event) -> None:

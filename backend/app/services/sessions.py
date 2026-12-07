@@ -23,7 +23,9 @@ from app.models import (
     SessionStatus,
     User,
 )
+from app.core.redis import get_redis
 from app.services import livekit_service as lks
+from app.services.audit import audit
 from app.services.queue import enqueue
 from app.services.scoring import ScoringEvent, compute_score
 from app.services.settings_service import get_setting
@@ -126,6 +128,26 @@ async def start_recordings(db: AsyncSession, s: ExamSession, kinds: list[Recordi
     quality = await get_setting(db, "recording")
     kinds = kinds or [RecordingKind.composite, RecordingKind.student_cam]
     created: list[Recording] = []
+    try:
+        await _start_kinds(db, s, kinds, quality, created)
+    except Exception:
+        # Bittasi boshlanib, keyingisi xato bersa — boshlanganini to'xtatamiz va bazaga yozmaymiz,
+        # aks holda "yetim" yozuv qolib, suhbat qayta boshlanmay qoladi.
+        for rec in created:
+            try:
+                await lks.stop_egress(rec.egress_id)
+            except Exception:  # noqa: BLE001
+                pass
+            if rec in db.new:
+                db.expunge(rec)
+            else:  # autoflush bilan bazaga yozilib ulgurgan
+                await db.delete(rec)
+        raise
+    return created
+
+
+async def _start_kinds(db: AsyncSession, s: ExamSession, kinds: list[RecordingKind], quality: dict,
+                       created: list[Recording]) -> None:
     for kind in kinds:
         prev = (
             await db.execute(
@@ -153,7 +175,61 @@ async def start_recordings(db: AsyncSession, s: ExamSession, kinds: list[Recordi
         )
         db.add(rec)
         created.append(rec)
-    return created
+
+
+TL_LOCK = "tlstart:{}"
+ORPHAN_AFTER = timedelta(seconds=60)
+
+
+async def start_teacherless(db: AsyncSession, s: ExamSession) -> None:
+    """O'qituvchisiz suhbatni boshlaydi: yozuvlar + status in_progress. Commit chaqiruvchida.
+
+    Boshlab bo'lmasa sababi bilan AppError ko'taradi (o'quvchi ekranida ko'rsatiladi).
+    Avvalgi muvaffaqiyatsiz urinishdan qolib ketgan yozuvlar (suhbat boshlanmagan holda) tozalanadi.
+    """
+    if s.status == SessionStatus.in_progress:
+        return
+    if s.status not in (SessionStatus.scheduled, SessionStatus.waiting):
+        raise AppError(409, "session_closed", "Bu suhbat yakunlangan yoki bekor qilingan")
+    g = s.student.group
+    if not g or not g.teacherless_enabled:
+        raise AppError(409, "teacherless_only", "Bu suhbat o'qituvchisiz rejimda emas")
+    if not s.ticket_id or not s.questions:
+        raise AppError(409, "ticket_required", "Avval bilet raqamingizni tanlang")
+    video, _ = await lks.find_student_tracks(s.room_name, s.student_id)
+    if not video:
+        raise AppError(409, "student_camera_missing", "Kamerangiz serverga hali ulanmadi. Bir necha soniya kuting.")
+    if not await get_redis().set(TL_LOCK.format(s.id), "1", nx=True, ex=15):
+        raise AppError(409, "starting", "Yozib olish boshlanmoqda, kuting...")
+
+    now = utcnow()
+    active = (await db.execute(select(Recording).where(
+        Recording.session_id == s.id, Recording.status.in_([RecordingStatus.starting, RecordingStatus.active]),
+    ))).scalars().all()
+    for r in active:
+        if now - (as_utc(r.started_at or r.created_at) or now) < ORPHAN_AFTER:
+            raise AppError(409, "starting", "Yozib olish boshlanmoqda, kuting...")
+        # suhbat boshlanmagan, lekin yozuv "ketmoqda" — avvalgi muvaffaqiyatsiz urinishdan qolgan
+        if r.egress_id:
+            try:
+                await lks.stop_egress(r.egress_id)
+            except Exception:  # noqa: BLE001
+                pass
+        r.status = RecordingStatus.failed
+        r.error = "orphan: suhbat boshlanmay qolgan urinish"
+    try:
+        await start_recordings(db, s)
+    except AppError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        log.warning("O'qituvchisiz suhbat yozuvini boshlab bo'lmadi %s: %s", s.id, e)
+        raise AppError(503, "recording_unavailable",
+                       "Yozib olishni boshlab bo'lmadi. Bir necha soniyadan keyin qayta urinib ko'ring.") from e
+    s.status = SessionStatus.in_progress
+    s.started_at = now
+    s.recording_started_at = now
+    await audit(db, "teacherless_session_started", actor_id=s.student_id, entity_type="session", entity_id=s.id)
+    await db.flush()
 
 
 async def stop_recordings(db: AsyncSession, s: ExamSession) -> None:
