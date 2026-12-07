@@ -24,6 +24,9 @@ const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "past", get label() { return t.teacher.past; }, icon: <I.clock className="h-5 w-5" /> },
 ];
 
+// Filtrlar "Filtrlar" (tozalash) tugmasi bosilmaguncha saqlanib turadi.
+const FILTERS_KEY = "teacher.sessionFilters";
+
 const STATUS_ORDER: SessionStatus[] = ["scheduled", "waiting", "in_progress", "finished", "graded", "cancelled"];
 
 interface FilterOptions {
@@ -69,11 +72,31 @@ export default function TeacherHome() {
   const [subjects, setSubjects] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [restored, setRestored] = useState(false);
+  // Saqlangan filtrlar tiklanadi (o'quvchi sahifasidan qaytilganda ham saqlanib qoladi).
   // Guruhlar sahifasidan /teacher?group=<id> bilan kelinsa, shu guruh filtri qo'yiladi.
   useEffect(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(FILTERS_KEY) || "null");
+      if (s && typeof s === "object") {
+        if (TABS.some((x) => x.key === s.tab)) setTab(s.tab);
+        if (typeof s.dateFrom === "string") setDateFrom(s.dateFrom);
+        if (typeof s.dateTo === "string") setDateTo(s.dateTo);
+        if (Array.isArray(s.groups)) setGroups(s.groups);
+        if (Array.isArray(s.subjects)) setSubjects(s.subjects);
+        if (Array.isArray(s.statuses)) setStatuses(s.statuses);
+      }
+    } catch {}
     const g = new URLSearchParams(window.location.search).get("group");
     if (g) { setGroups([g]); setTab("all"); }
+    setRestored(true);
   }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      localStorage.setItem(FILTERS_KEY, JSON.stringify({ tab, dateFrom, dateTo, groups, subjects, statuses }));
+    } catch {}
+  }, [restored, tab, dateFrom, dateTo, groups, subjects, statuses]);
 
   const useDates = tab !== "today";
   const qs = useMemo(() => {
@@ -86,7 +109,7 @@ export default function TeacherHome() {
     return p.toString();
   }, [tab, useDates, dateFrom, dateTo, groups, subjects, statuses]);
 
-  const { data, error, isLoading, mutate } = useSWR<ExamSession[]>(ready ? `/teacher/sessions?${qs}` : null, fetcher, {
+  const { data, error, isLoading, mutate } = useSWR<ExamSession[]>(ready && restored ? `/teacher/sessions?${qs}` : null, fetcher, {
     refreshInterval: 5000,
     keepPreviousData: true,
   });
