@@ -97,7 +97,7 @@ hammasi
     h = await login_as("admin")
     # Tayyor qoralama — tizimda saqlangan bo'lmasa, oldindan tayyorlangan ro'yxat qaytadi
     r = await client.get("/api/v1/admin/retake/draft", headers=h)
-    assert "BIAo'-26" in r.json()["text"]
+    assert "BIAr-26" in r.json()["text"]
     assert (await client.get("/api/v1/admin/retake/draft", headers=await login_as("t1"))).status_code == 403
 
     r = await client.post("/api/v1/admin/retake/preview", headers=h, json={"text": text})
@@ -168,3 +168,53 @@ hammasi
     # Yuborilgach qoralama tozalanadi
     r = await client.get("/api/v1/admin/retake/draft", headers=h)
     assert r.json()["text"] == "" and r.json()["sent_at"]
+
+
+@pytest.mark.asyncio
+async def test_admin_retake_all_groups_adds_unfinished(client, world, login_as):
+    async with SessionLocal() as db:
+        empty = Group(name="Bo'sh-26")  # hech qachon suhbat bo'lmagan guruh — o'tkazib yuboriladi
+        db.add(empty)
+        await db.flush()
+        db.add(User(role=Role.student, username="z1", full_name="Zokirov Zafar", password_hash="x", group_id=empty.id))
+        await db.commit()
+    h = await login_as("admin")
+    r = await client.post("/api/v1/admin/retake/preview", headers=h, json={"text": "", "all_groups": False})
+    assert r.json()["groups"] == []
+    r = await client.post("/api/v1/admin/retake/preview", headers=h, json={"text": "", "all_groups": True})
+    plan = r.json()
+    g = {x["group"]: x for x in plan["groups"]}
+    assert set(g) == {"11-A"} and g["11-A"]["auto"]
+    # s1 — rejalashtirilgan suhbat oynaga ochiladi; s2 — suhbati yo'q, guruh o'qituvchisi bilan yangisi
+    assert {x["username"]: x["action"] for x in g["11-A"]["rows"]} == {"s1": "reopen", "s2": "new"}
+    assert any("Bo'sh-26" in w for w in plan["warnings"])
+    assert not any("guruh nomi topilmadi" in w for w in plan["warnings"])
+
+
+def test_default_draft_parses():
+    from app.api.admin_retake import DEFAULT_DRAFT
+
+    names = ["BIAr-26", "BIKLr-26", "MKr-26", "QMUHr-26"]
+    groups = [Group(id=uuid.uuid4(), name=n) for n in names]
+    blocks, warnings = retake.parse_text(DEFAULT_DRAFT, groups)
+    assert not warnings and [b.group.name for b in blocks] == names
+    sec = {i.name: i.section for b in blocks for i in b.items}
+    assert sec["Zufarova Madina Dilshod qizi"] == "problem"
+    assert sec["Jadigerova Nurjaxan Ulugbek qizi"] == "missing"
+    assert sec["Mansurov Ravshan Ruslanovich"] == "missing"
+    assert sum(len(b.items) for b in blocks) == 13
+
+
+@pytest.mark.asyncio
+async def test_new_default_draft_replaces_sent_one(client, world, login_as):
+    from app.api.admin_retake import DEFAULT_DRAFT
+    from app.models import Setting
+
+    async with SessionLocal() as db:  # oldingi ro'yxat yuborilgan va tozalangan (versiyasiz)
+        db.add(Setting(key="retake_draft", value={"text": "", "sent_at": "2026-12-07T10:00:00+00:00"}))
+        await db.commit()
+    h = await login_as("admin")
+    r = (await client.get("/api/v1/admin/retake/draft", headers=h)).json()
+    assert r["text"] == DEFAULT_DRAFT and r["sent_at"]
+    await client.put("/api/v1/admin/retake/draft", headers=h, json={"text": "tahrirlangan"})
+    assert (await client.get("/api/v1/admin/retake/draft", headers=h)).json()["text"] == "tahrirlangan"

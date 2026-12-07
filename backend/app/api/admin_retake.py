@@ -28,48 +28,36 @@ DRAFT_KEY = "retake_draft"
 STALE_REC = timedelta(minutes=10)  # tugaganiga shuncha bo'lgan "faol" yozuv — osilib qolgan
 
 # Tayyorlab qo'yilgan ro'yxat (o'qituvchilar tekshiruvidan keyin). Yuborilgach qoralama tozalanadi.
-DEFAULT_DRAFT = """BIAo'-26
+# Yangi ro'yxat tayyorlanganda DEFAULT_DRAFT_ID ni o'zgartiring — serverdagi eski/bo'sh qoralama
+# o'rniga shu ro'yxat bir marta ko'rsatiladi.
+DEFAULT_DRAFT_ID = "2026-12-07-r"
+DEFAULT_DRAFT = """BIAr-26
 topshirmaganlar:
-Oltiboyeva Moxinur O'tkir qizi
-Yozmurotova Maftuna Yusufovna
-Sagdullayeva Nodira Sobir qizi
-video yoki ovozda muammo bo'lganlar:
-Qahhorova Muslimaxon Jumavoy qizi
-Parpiyev Sardorbek Po'lotjon o'g'li
-Oltiboyeva Moxinur O'tkir qizi
-Masharipov San'atbek Umarbek o'g'li
-Mutalibjonov Xusniddin G'ayratjon o'g'li
-Axmedova Barno Baxtiyor qizi
-Sa'dullayeva Mamura Abduqaxor qizi
-guruhga qo'shiladiganlar:
-Yo'lliyev Bayramali
+Sherikbayev Alinur Alisher o'g'li
+Masharipova Maftuna Jamolovna
+Alimxanov Zair
+video yuklashda xato bo'lganlar:
+Zufarova Madina Dilshod qizi (video yuklashda xato bo'lgan)
+qayta topshirishi kerak (javob berilmagan):
+Jadigerova Nurjaxan Ulugbek qizi (video bor, savollarga javob berilmagan)
 
-BIKLo'-26
+BIKLr-26
 topshirmaganlar:
-Sobirjonov Murodjon Maxmudjon o'g'li
-Sabirova Zamira Toxirovna
-Egamnazarov Nursulton To'ychiboy o'g'li
-Rahimova Musavvara Orifjon qizi
-Aripov Mustafa Murat o'g'li
-video yoki ovozda muammo bo'lganlar:
-Zaripov Maxsud Sunnatillo o'g'li
-Tursunaliyev Jamshidbek Voxidjon o'g'li
-Shavkatova Maftunaxon Shexnazar qizi
-Abdujalilov Azamat Turg'unboy o'g'li
+Baxtiyorova Maftuna Ulug'bek qizi
 
-MKo'-26
-hammasi
-
-QMATo'-26
+MKr-26
 topshirmaganlar:
-Jumaboyev Sunnatulla Rustam o'g'li
-Zaribova Sarvinoz Umidbek qizi
-Xujayeva Iroda Ibroxim qizi
-Usmonova Ma'muraxon Xabibulla qizi
-video yoki ovozda muammo bo'lganlar:
-Xamidullayev Abdujalil Nurilla o'g'li
-Normatov Anvar Akbar o'g'li
-Baymanova Rano Rashitovna
+Sultanova Gulbaxor Bobir qizi
+Sodiqova Mohinur Akmaljonovna
+Sobirova Moxinur Fayoz qizi
+
+QMUHr-26
+topshirmaganlar:
+Marina Alina Mixaylovna
+Iskandarov Sarvar Erali o'g'li
+qayta topshirishi kerak (topshirgan, lekin javob yozilmagan):
+Odilov Kamoliddin Bahodir o'g'li
+Mansurov Ravshan Ruslanovich
 """
 
 
@@ -79,6 +67,8 @@ class DraftIn(BaseModel):
 
 class PreviewIn(BaseModel):
     text: str = Field(max_length=50_000)
+    # Matnda yo'q guruhlardagi imtihon topshirmaganlarni ham qo'shish
+    all_groups: bool = False
 
 
 class ApplyIn(BaseModel):
@@ -87,6 +77,7 @@ class ApplyIn(BaseModel):
     end_at: datetime
     message: str = Field(default="", max_length=2000)
     exclude: list[uuid.UUID] = Field(default_factory=list, max_length=5000)
+    all_groups: bool = False
 
 
 class NotifyChatIn(BaseModel):
@@ -98,8 +89,9 @@ class NotifyChatIn(BaseModel):
 @router.get("/draft")
 async def get_draft(_: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
     row = await db.get(Setting, DRAFT_KEY)
-    if not row:
-        return {"text": DEFAULT_DRAFT, "sent_at": None}
+    if not row or row.value.get("default_id") != DEFAULT_DRAFT_ID:
+        # Yangi tayyor ro'yxat hali ko'rilmagan — eski (yoki yuborilib tozalangan) qoralama o'rniga shu
+        return {"text": DEFAULT_DRAFT, "sent_at": row.value.get("sent_at") if row else None}
     return {"text": row.value.get("text", ""), "sent_at": row.value.get("sent_at")}
 
 
@@ -112,7 +104,8 @@ async def put_draft(body: DraftIn, _: User = Depends(require_admin), db: AsyncSe
 
 async def _save_draft(db: AsyncSession, text: str, sent_at: str | None = None) -> None:
     row = await db.get(Setting, DRAFT_KEY)
-    value = {"text": text, "sent_at": sent_at or (row.value.get("sent_at") if row else None)}
+    value = {"text": text, "sent_at": sent_at or (row.value.get("sent_at") if row else None),
+             "default_id": DEFAULT_DRAFT_ID}
     if row:
         row.value = value
     else:
@@ -148,7 +141,7 @@ def _plan_json(plan: rt.Plan, teachers: dict[uuid.UUID, User]) -> dict:
                 e["count"] += 1
                 if gp.group.name not in e["groups"]:
                     e["groups"].append(gp.group.name)
-        groups.append({"group_id": str(gp.group.id), "group": gp.group.name, "all": gp.all,
+        groups.append({"group_id": str(gp.group.id), "group": gp.group.name, "all": gp.all, "auto": gp.auto,
                        "teacherless": gp.group.teacherless_enabled, "rows": rows, "unmatched": gp.unmatched})
     return {
         "groups": groups, "warnings": plan.warnings,
@@ -160,7 +153,7 @@ def _plan_json(plan: rt.Plan, teachers: dict[uuid.UUID, User]) -> dict:
 
 @router.post("/preview")
 async def preview(body: PreviewIn, _: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
-    plan = await rt.build_plan(db, body.text)
+    plan = await rt.build_plan(db, body.text, all_groups=body.all_groups)
     ids = {r.teacher_id for gp in plan.groups for r in gp.rows if r.teacher_id}
     return _plan_json(plan, await _teachers(db, ids))
 
@@ -206,7 +199,7 @@ async def apply(
         raise bad_request("Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak")
     if end <= utcnow():
         raise bad_request("Tugash vaqti o'tib ketgan")
-    plan = await rt.build_plan(db, body.text)
+    plan = await rt.build_plan(db, body.text, all_groups=body.all_groups)
     exclude = set(body.exclude)
     now = utcnow()
 

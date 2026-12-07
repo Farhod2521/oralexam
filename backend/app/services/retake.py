@@ -167,6 +167,7 @@ class Block:
     group: Group
     all: bool = False
     items: list[Item] = field(default_factory=list)
+    auto: bool = False   # matnda yo'q — faqat topshirmaganlar uchun avtomatik qo'shilgan guruh
 
 
 def parse_text(text: str, groups: list[Group]) -> tuple[list[Block], list[str]]:
@@ -192,7 +193,7 @@ def parse_text(text: str, groups: list[Group]) -> tuple[list[Block], list[str]]:
             if set(name_words(low)) & ALL_WORDS:
                 cur.all = True
             continue
-        if line.rstrip().endswith(":"):
+        if line.rstrip().endswith((":", ";")):
             section = _section(line)
             if set(name_words(low)) & ALL_WORDS and cur:
                 cur.all = True
@@ -275,6 +276,7 @@ class GroupPlan:
     group: Group
     all: bool
     rows: list[Row]
+    auto: bool
     unmatched: list[dict]
 
 
@@ -284,9 +286,14 @@ class Plan:
     warnings: list[str]
 
 
-async def build_plan(db: AsyncSession, text: str) -> Plan:
+async def build_plan(db: AsyncSession, text: str, all_groups: bool = False) -> Plan:
+    """all_groups=True — matnda yo'q guruhlar ham qo'shiladi: ulardagi imtihon topshirmagan
+    talabalar (suhbati tugamagan yoki umuman yo'q) avtomatik ochiladi; topshirganlarga tegilmaydi."""
     groups = list((await db.execute(select(Group).order_by(Group.name))).scalars().all())
     blocks, warnings = parse_text(text, groups)
+    if all_groups:
+        named = {b.group.id for b in blocks}
+        blocks += [Block(group=g, auto=True) for g in groups if g.id not in named]
     students = list((await db.execute(select(User).where(User.role == Role.student))).scalars().all())
     words = {u.id: name_words(u.full_name) for u in students}
     taken: set[uuid.UUID] = set()  # bir talaba faqat bitta guruh rejasida
@@ -323,6 +330,12 @@ async def build_plan(db: AsyncSession, text: str) -> Plan:
         # Guruh uchun shablon: yangi suhbat kimga, qaysi fan va necha daqiqa bo'lishi
         gs = [latest[u.id] for u in members if u.id in latest]
         tpl_teacher = Counter(s.teacher_id for s in gs).most_common(1)
+        if b.auto and not tpl_teacher:
+            n = sum(1 for u in members if u.is_active)
+            if n:
+                warnings.append(f"{g.name}: guruhda hali birorta ham suhbat bo'lmagan ({n} ta talaba) — "
+                                "o'qituvchi noma'lum, o'tkazib yuborildi")
+            continue
         tpl_subject = Counter(s.subject for s in gs).most_common(1)
         tpl_dur = Counter(s.duration_min for s in gs).most_common(1)
         rows: list[Row] = []
@@ -357,8 +370,10 @@ async def build_plan(db: AsyncSession, text: str) -> Plan:
                 subject=s.subject if s else (tpl_subject[0][0] if tpl_subject else "Oraliq nazorat"),
                 duration_min=s.duration_min if s else (tpl_dur[0][0] if tpl_dur else 20),
             ))
-        out.append(GroupPlan(group=g, all=b.all, rows=rows, unmatched=unmatched))
-    if not blocks:
+        if b.auto and not rows:
+            continue
+        out.append(GroupPlan(group=g, all=b.all, rows=rows, unmatched=unmatched, auto=b.auto))
+    if text.strip() and not any(not b.auto for b in blocks):
         warnings.append("Matnda birorta ham guruh nomi topilmadi")
     return Plan(groups=out, warnings=warnings)
 

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell, PageTitle } from "@/components/AppShell";
 import { Check, DateTimeField, NameList } from "@/components/BulkRetakeModal";
 import { I } from "@/components/icons";
-import { Badge, Button, ErrorBox, PageLoader, StatusBadge, confirmAsk, useToast } from "@/components/ui";
+import { Badge, Button, ErrorBox, PageLoader, StatusBadge, Toggle, confirmAsk, useToast } from "@/components/ui";
 import { t } from "@/i18n";
 import { api, errMsg } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
@@ -36,6 +36,7 @@ interface PlanGroup {
   group_id: string;
   group: string;
   all: boolean;
+  auto: boolean;
   teacherless: boolean;
   rows: PlanRow[];
   unmatched: { name: string; reason: string; detail: string | null }[];
@@ -156,6 +157,8 @@ export default function AdminRetakePage() {
   const [sentAt, setSentAt] = useState<string | null>(null);
   const [win, setWin] = useState(defaultWindow);
   const [message, setMessage] = useState("");
+  const [allGroups, setAllGroups] = useState(false);
+  const [planAll, setPlanAll] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planText, setPlanText] = useState("");
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
@@ -191,9 +194,10 @@ export default function AdminRetakePage() {
     setChecking(true);
     setErr(null);
     try {
-      const p = await api<Plan>("/admin/retake/preview", { method: "POST", body: { text } });
+      const p = await api<Plan>("/admin/retake/preview", { method: "POST", body: { text, all_groups: allGroups } });
       setPlan(p);
       setPlanText(text);
+      setPlanAll(allGroups);
       // Jonli yoki o'qituvchisi yo'q qatorlar baribir bajarilmaydi
       setExcluded(new Set());
     } catch (e) {
@@ -203,7 +207,7 @@ export default function AdminRetakePage() {
     }
   };
 
-  const stale = !!plan && planText !== text;
+  const stale = !!plan && (planText !== text || planAll !== allGroups);
   const selected = useMemo(
     () => (plan ? plan.groups.flatMap((g) => g.rows).filter((r) => ACTIONABLE.includes(r.action) && !excluded.has(r.student_id)) : []),
     [plan, excluded],
@@ -233,6 +237,7 @@ export default function AdminRetakePage() {
           end_at: localInputToIso(win.end),
           message,
           exclude: Array.from(excluded),
+          all_groups: planAll,
         },
       });
       setResult(r);
@@ -296,6 +301,10 @@ export default function AdminRetakePage() {
                   {T().messageHint}
                 </span>
               </label>
+              <div className="rounded-2xl border border-brand-100 bg-brand-50/50 px-4 py-3">
+                <Toggle checked={allGroups} onChange={setAllGroups} label={<span className="font-semibold text-ink">{T().allGroups}</span>} />
+                <p className="mt-1.5 pl-14 text-xs text-ink-muted">{T().allGroupsHint}</p>
+              </div>
               <ul className="space-y-2 rounded-2xl bg-cyan-50/80 px-4 py-3 text-sm text-cyan-900 ring-1 ring-cyan-100">
                 {T().rules.map((r, i) => (
                   <li key={i} className="flex gap-2">
@@ -304,7 +313,7 @@ export default function AdminRetakePage() {
                   </li>
                 ))}
               </ul>
-              <Button className="mt-auto h-12 text-base" loading={checking} onClick={check} disabled={!text.trim()}>
+              <Button className="mt-auto h-12 text-base" loading={checking} onClick={check} disabled={!text.trim() && !allGroups}>
                 <I.eye className="h-5 w-5" /> {checking ? T().checking : T().check}
               </Button>
             </section>
@@ -395,6 +404,7 @@ function GroupCard({ g, excluded, toggle }: { g: PlanGroup; excluded: Set<string
         <div className="text-lg font-extrabold text-ink">{g.group}</div>
         <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">{T().total(on)}</span>
         {g.all && <Badge color="purple">{T().all}</Badge>}
+        {g.auto && <Badge color="slate">{T().autoGroup}</Badge>}
         {g.teacherless && <Badge color="blue">{T().teacherless}</Badge>}
         <div className="ml-auto flex flex-wrap gap-1.5">
           {(Object.keys(counts) as PlanRow["reason"][]).map((k) => (
