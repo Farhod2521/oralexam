@@ -1,0 +1,76 @@
+import uuid
+from datetime import timedelta
+
+import pytest
+
+from app.db import SessionLocal
+from app.models import ExamSession, SessionStatus, User
+from app.services import telegram_bot
+from app.utils import utcnow
+
+
+@pytest.mark.asyncio
+async def test_bulk_retake_reschedules_and_notifies(client, world, login_as, monkeypatch):
+    # s2 — jarayonda qolib ketgan suhbat; s1 — rejalashtirilgan (world["session"])
+    async with SessionLocal() as db:
+        stuck_id = uuid.uuid4()
+        db.add(ExamSession(id=stuck_id, teacher_id=world["t1"].id, student_id=world["s2"].id, subject="Fizika",
+                           scheduled_at=utcnow() - timedelta(days=1), duration_min=20, room_name=f"exam-{stuck_id}",
+                           status=SessionStatus.in_progress, started_at=utcnow() - timedelta(days=1)))
+        (await db.get(User, world["s1"].id)).telegram_id = "555"
+        await db.commit()
+
+    sent: list[tuple[str, str]] = []
+
+    async def fake_notice(u, subject, start, end, message):
+        sent.append((u.username, message))
+        return True
+
+    monkeypatch.setattr(telegram_bot, "enabled", lambda: True)
+    monkeypatch.setattr(telegram_bot, "send_retake_notice", fake_notice)
+
+    h = await login_as("t1")
+    r = await client.get("/api/v1/teacher/retake/candidates", headers=h)
+    assert r.status_code == 200, r.text
+    cands = {c["username"]: c for c in r.json()}
+    assert set(cands) == {"s1", "s2"}
+    assert cands["s1"]["telegram_linked"] and not cands["s2"]["telegram_linked"]
+
+    start, end = utcnow() - timedelta(minutes=5), utcnow() + timedelta(hours=3)
+    r = await client.post("/api/v1/teacher/retake/bulk", headers=h, json={
+        "session_ids": [c["session_id"] for c in cands.values()],
+        "start_at": start.isoformat(), "end_at": end.isoformat(), "message": "Ertaga keling",
+    })
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["scheduled"] == 2 and out["telegram_sent"] == 1
+    assert out["not_linked"] == ["Student Two"]
+    assert sent == [("s1", "Ertaga keling")]
+
+    # s1 suhbati yangi oynaga ko'chdi va o'quvchi hozir kira oladi
+    r = await client.get(f"/api/v1/sessions/{world['session'].id}", headers=await login_as("s1"))
+    body = r.json()
+    assert body["can_enter"] and body["entry_closes_at"]
+
+    # s2 ning qotib qolgan suhbati yopildi, o'rniga yangi rejalashtirilgani bor
+    async with SessionLocal() as db:
+        assert (await db.get(ExamSession, stuck_id)).status == SessionStatus.finished
+    r = await client.get("/api/v1/me/sessions", headers=await login_as("s2"))
+    pending = [s for s in r.json() if s["status"] == "scheduled"]
+    assert len(pending) == 1 and pending[0]["can_enter"]
+
+
+@pytest.mark.asyncio
+async def test_bulk_retake_validation_and_ownership(client, world, login_as):
+    sid = str(world["session"].id)
+    now = utcnow()
+    h = await login_as("t1")
+    r = await client.post("/api/v1/teacher/retake/bulk", headers=h, json={
+        "session_ids": [sid], "start_at": (now + timedelta(hours=2)).isoformat(), "end_at": (now + timedelta(hours=1)).isoformat(),
+    })
+    assert r.status_code == 400
+    # boshqa o'qituvchining suhbati e'tiborsiz qoladi
+    r = await client.post("/api/v1/teacher/retake/bulk", headers=await login_as("t2"), json={
+        "session_ids": [sid], "start_at": now.isoformat(), "end_at": (now + timedelta(hours=1)).isoformat(),
+    })
+    assert r.status_code == 200 and r.json()["scheduled"] == 0

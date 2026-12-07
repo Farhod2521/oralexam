@@ -73,6 +73,8 @@ def entry_window(s: ExamSession) -> tuple[datetime | None, datetime | None]:
     """O'quvchi kira oladigan oraliq: (ochilish, yopilish).
     Ochilish None — o'qituvchisiz rejim yoqilgan, lekin vaqt oynasi belgilanmagan.
     Yopilish None — chegara yo'q (oddiy rejim)."""
+    if s.entry_closes_at:  # qayta topshirish oynasi — o'qituvchi belgilagan aniq oraliq
+        return as_utc(s.scheduled_at), as_utc(s.entry_closes_at)
     slot = as_utc(s.scheduled_at) - timedelta(minutes=settings.join_early_minutes)
     g = s.student.group
     if g and g.teacherless_enabled:

@@ -172,6 +172,35 @@ class RetakeCreateIn(BaseModel):
     duration_min: int = Field(default=20, ge=5, le=240)
 
 
+class RetakeCandidateOut(BaseModel):
+    session_id: uuid.UUID
+    student_id: uuid.UUID
+    full_name: str
+    username: str
+    group: str | None = None
+    subject: str
+    status: SessionStatus
+    scheduled_at: datetime
+    telegram_linked: bool = False
+    live: bool = False  # o'quvchi va o'qituvchi hozir xonada — suhbat ketmoqda
+
+
+class BulkRetakeIn(BaseModel):
+    session_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    start_at: datetime
+    end_at: datetime
+    message: str = Field(default="", max_length=2000)
+
+
+class BulkRetakeOut(BaseModel):
+    scheduled: int
+    telegram_sent: int
+    telegram_enabled: bool
+    not_linked: list[str] = []
+    telegram_failed: list[str] = []
+    skipped: list[str] = []
+
+
 class ConsentIn(BaseModel):
     agreed: bool
     version: str = "v1"

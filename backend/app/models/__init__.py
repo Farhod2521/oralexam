@@ -116,6 +116,8 @@ class ExamSession(Base):
     ticket_chosen_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     retake_requested_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     retake_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Qayta topshirish oynasi: berilsa o'quvchi scheduled_at..entry_closes_at oralig'ida kira oladi
+    entry_closes_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)

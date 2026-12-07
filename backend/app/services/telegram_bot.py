@@ -175,6 +175,35 @@ async def send(chat_id: int | str, text: str, kb: dict | None = None) -> None:
     await call("sendMessage", payload)
 
 
+RETAKE_TEXT = {
+    "uz": {"title": "🔁 <b>Qayta topshirish</b>", "subject": "📚 Fan", "time": "🗓 Vaqt", "btn": "🌐 Saytga kirish",
+           "hint": "⏳ Shu oraliqda saytga kirib, suhbatni topshiring."},
+    "ru": {"title": "🔁 <b>Пересдача</b>", "subject": "📚 Предмет", "time": "🗓 Время", "btn": "🌐 Войти на сайт",
+           "hint": "⏳ Зайдите на сайт и сдайте собеседование в этот промежуток."},
+}
+
+
+async def send_retake_notice(u: User, subject: str, start, end, message: str) -> bool:
+    """Qayta topshirish haqida talabaning shaxsiy Telegramiga xabar. Yuborilsa True."""
+    from app.services.telegram import TASHKENT
+
+    if not (enabled() and u.telegram_id):
+        return False
+    L = RETAKE_TEXT["ru" if u.group and u.group.language == "ru" else "uz"]
+    a, b = start.astimezone(TASHKENT), end.astimezone(TASHKENT)
+    when = f"{a:%d.%m.%Y %H:%M} — " + (f"{b:%H:%M}" if a.date() == b.date() else f"{b:%d.%m.%Y %H:%M}")
+    lines = [L["title"], "", _who(u), f"{L['subject']}: {html.escape(subject)}", f"{L['time']}: <b>{when}</b>"]
+    if message.strip():
+        lines += ["", "💬 " + html.escape(message.strip())]
+    lines += ["", L["hint"]]
+    payload = {"chat_id": u.telegram_id, "text": "\n".join(lines)[:4096], "parse_mode": "HTML",
+               "disable_web_page_preview": True}
+    btn = _url_btn(L["btn"], "/student")
+    if btn:
+        payload["reply_markup"] = _kb(btn)
+    return await call("sendMessage", payload) is not None
+
+
 async def _ensure_password(u: User) -> None:
     if not u.plain_password:
         pw = generate_student_password()

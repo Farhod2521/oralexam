@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { AppShell } from "@/components/AppShell";
 import { I } from "@/components/icons";
+import { BulkRetakeModal } from "@/components/BulkRetakeModal";
 import { NewSessionModal } from "@/components/SessionForm";
 import { DateRangeFilter, ExportMenu, FilterSelect } from "@/components/SessionFilters";
 import { SessionTable } from "@/components/SessionTable";
@@ -66,6 +67,7 @@ export default function TeacherHome() {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("all");
   const [open, setOpen] = useState(false);
+  const [retakeOpen, setRetakeOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [groups, setGroups] = useState<string[]>([]);
@@ -170,14 +172,24 @@ export default function TeacherHome() {
               <p className="mt-1 text-base text-ink-muted sm:text-lg">{t.teacher.subtitle}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="inline-flex h-14 items-center gap-2.5 rounded-2xl bg-gradient-to-r from-brand-500 to-brand-700 px-7 text-lg font-bold text-white shadow-lg shadow-brand-600/25 transition hover:shadow-xl hover:shadow-brand-600/30 hover:brightness-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200"
-          >
-            <I.plus className="h-5 w-5" />
-            {t.teacher.newSession}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setRetakeOpen(true)}
+              className="inline-flex h-14 items-center gap-2.5 rounded-2xl border border-brand-200 bg-white px-6 text-lg font-bold text-brand-700 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200"
+            >
+              <I.calendar className="h-5 w-5" />
+              {t.teacher.bulkRetake.button}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="inline-flex h-14 items-center gap-2.5 rounded-2xl bg-gradient-to-r from-brand-500 to-brand-700 px-7 text-lg font-bold text-white shadow-lg shadow-brand-600/25 transition hover:shadow-xl hover:shadow-brand-600/30 hover:brightness-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200"
+            >
+              <I.plus className="h-5 w-5" />
+              {t.teacher.newSession}
+            </button>
+          </div>
         </div>
 
         {/* Tablar */}
@@ -314,6 +326,7 @@ export default function TeacherHome() {
         </div>
       </div>
       <NewSessionModal open={open} onClose={() => setOpen(false)} onCreated={() => mutate()} asAdmin={user?.role === "admin"} />
+      <BulkRetakeModal open={retakeOpen} onClose={() => setRetakeOpen(false)} groupId={groups[0]} onDone={() => mutate()} />
     </AppShell>
   );
 }

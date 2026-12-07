@@ -1,5 +1,6 @@
 """O'qituvchi: seanslar, savollar, suhbatni boshqarish, ko'rib chiqish va baholash."""
 
+import asyncio
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -32,6 +33,9 @@ from app.models import (
     User,
 )
 from app.schemas import (
+    BulkRetakeIn,
+    BulkRetakeOut,
+    RetakeCandidateOut,
     EventLabelIn,
     EventOut,
     GradeIn,
@@ -500,6 +504,125 @@ async def create_retake(
     await db.commit()
     await db.refresh(new_session)
     return session_out(new_session, user)
+
+
+RETAKE_OPEN = (SessionStatus.scheduled, SessionStatus.waiting, SessionStatus.in_progress)
+
+
+def _is_live(s: ExamSession) -> bool:
+    return s.status == SessionStatus.in_progress and s.student_connected and s.teacher_connected
+
+
+@router.get("/teacher/retake/candidates", response_model=list[RetakeCandidateOut])
+async def retake_candidates(
+    group_id: uuid.UUID | None = Query(None),
+    user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db),
+):
+    """Ommaviy qayta topshirish uchun: tugallanmagan (rejalashtirilgan, kutayotgan, jarayonda qolgan) suhbatlar.
+    Har bir o'quvchidan bittasi — eng oxirgi rejalashtirilgani."""
+    q = select(ExamSession).where(ExamSession.status.in_(RETAKE_OPEN))
+    if user.role == Role.teacher:
+        q = q.where(ExamSession.teacher_id == user.id)
+    if group_id:
+        q = q.join(User, ExamSession.student_id == User.id).where(User.group_id == group_id)
+    latest: dict[uuid.UUID, ExamSession] = {}
+    for s in (await db.execute(q.order_by(ExamSession.scheduled_at))).scalars().all():
+        latest[s.student_id] = s
+    rows = sorted(latest.values(), key=lambda s: ((s.student.group.name if s.student.group else ""), s.student.full_name))
+    return [
+        RetakeCandidateOut(
+            session_id=s.id, student_id=s.student_id, full_name=s.student.full_name, username=s.student.username,
+            group=s.student.group.name if s.student.group else None, subject=s.subject, status=s.status,
+            scheduled_at=s.scheduled_at, telegram_linked=bool(s.student.telegram_id), live=_is_live(s),
+        )
+        for s in rows
+    ]
+
+
+@router.post("/teacher/retake/bulk", response_model=BulkRetakeOut)
+async def bulk_retake(
+    body: BulkRetakeIn, request: Request,
+    user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db),
+):
+    """Tanlangan tugallanmagan suhbatlarga yangi kirish oynasi (start_at..end_at) belgilash
+    va har bir o'quvchiga Telegram orqali xabar yuborish.
+
+    - rejalashtirilgan/kutayotgan suhbat shu oynaga ko'chiriladi;
+    - jarayonda qolib ketgan suhbat yakunlanadi va o'rniga yangi suhbat yaratiladi;
+    - hozir jonli ketayotgan suhbat (ikkala tomon xonada) o'tkazib yuboriladi.
+    """
+    start, end = as_utc(body.start_at), as_utc(body.end_at)
+    if end <= start:
+        raise bad_request("Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak")
+    if end <= utcnow():
+        raise bad_request("Tugash vaqti o'tib ketgan")
+    q = select(ExamSession).where(ExamSession.id.in_(set(body.session_ids)))
+    if user.role == Role.teacher:
+        q = q.where(ExamSession.teacher_id == user.id)
+    sessions = (await db.execute(q)).scalars().all()
+
+    now = utcnow()
+    targets: list[ExamSession] = []
+    skipped: list[str] = []
+    for s in sessions:
+        if s.status in (SessionStatus.scheduled, SessionStatus.waiting):
+            s.scheduled_at, s.entry_closes_at = start, end
+            targets.append(s)
+        elif s.status == SessionStatus.in_progress and not _is_live(s):
+            try:
+                await stop_recordings(db, s)
+            except Exception:  # noqa: BLE001 — yozuv to'xtamasa ham suhbatni yopamiz
+                pass
+            s.status = SessionStatus.finished
+            s.ended_at = now
+            s.retake_requested_at = now
+            await close_open_events(db, s)
+            await recompute_score(db, s)
+            await refresh_review_ready(db, s)
+            new_id = uuid.uuid4()
+            new = ExamSession(
+                id=new_id, teacher_id=s.teacher_id, student_id=s.student_id, subject=s.subject,
+                scheduled_at=start, entry_closes_at=end, duration_min=s.duration_min, room_name=f"exam-{new_id}",
+                show_questions_to_student=True, created_by=user.id,
+            )
+            new.student = s.student
+            db.add(new)
+            targets.append(new)
+        else:
+            skipped.append(s.student.full_name)
+    await audit(db, "bulk_retake_scheduled", actor_id=user.id, entity_type="session", entity_id=None,
+                data={"count": len(targets), "start_at": start.isoformat(), "end_at": end.isoformat(),
+                      "session_ids": [str(x.id) for x in targets], "skipped": skipped},
+                ip=client_ip(request))
+    await db.commit()
+
+    from app.services import telegram_bot
+
+    sent, not_linked, failed = 0, [], []
+    sem = asyncio.Semaphore(8)
+
+    async def notify(s: ExamSession) -> None:
+        nonlocal sent
+        st = s.student
+        if not st.telegram_id:
+            not_linked.append(st.full_name)
+            return
+        async with sem:
+            ok = await telegram_bot.send_retake_notice(st, s.subject, start, end, body.message)
+        if ok:
+            sent += 1
+        else:
+            failed.append(st.full_name)
+
+    tg_on = telegram_bot.enabled()
+    if tg_on:
+        await asyncio.gather(*(notify(s) for s in targets))
+    else:
+        not_linked = [s.student.full_name for s in targets if not s.student.telegram_id]
+    return BulkRetakeOut(
+        scheduled=len(targets), telegram_sent=sent, telegram_enabled=tg_on,
+        not_linked=sorted(not_linked), telegram_failed=sorted(failed), skipped=skipped,
+    )
 
 
 @router.post("/sessions/{session_id}/start", response_model=SessionOut)
