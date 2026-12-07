@@ -185,6 +185,10 @@ class RetakeCandidateOut(BaseModel):
     live: bool = False  # o'quvchi va o'qituvchi hozir xonada — suhbat ketmoqda
 
 
+class GradeVisibilityIn(BaseModel):
+    hidden: bool
+
+
 class BulkRetakeIn(BaseModel):
     session_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
     start_at: datetime

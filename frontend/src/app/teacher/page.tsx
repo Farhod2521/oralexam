@@ -11,7 +11,7 @@ import { DateRangeFilter, ExportMenu, FilterSelect } from "@/components/SessionF
 import { SessionTable } from "@/components/SessionTable";
 import { ErrorBox, PageLoader, useToast } from "@/components/ui";
 import { t } from "@/i18n";
-import { downloadFile, errMsg, fetcher } from "@/lib/api";
+import { api, downloadFile, errMsg, fetcher } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { tzOffsetMin } from "@/lib/time";
 import type { ExamSession, SessionStatus } from "@/lib/types";
@@ -116,6 +116,22 @@ export default function TeacherHome() {
     keepPreviousData: true,
   });
   const { data: opts } = useSWR<FilterOptions>(ready ? "/teacher/sessions/filters" : null, fetcher, { refreshInterval: 60000 });
+  const { data: gv, mutate: mutateGv } = useSWR<{ hidden: boolean }>(ready ? "/teacher/grade-visibility" : null, fetcher);
+  const [gvBusy, setGvBusy] = useState(false);
+  const gradesHidden = !!gv?.hidden;
+  const toggleGrades = async () => {
+    if (!gv || gvBusy) return;
+    setGvBusy(true);
+    try {
+      const r = await api<{ hidden: boolean }>("/teacher/grade-visibility", { method: "PUT", body: { hidden: !gradesHidden } });
+      await mutateGv(r, { revalidate: false });
+      toast(r.hidden ? t.teacher.grades.nowHidden : t.teacher.grades.nowVisible, "ok");
+    } catch (e) {
+      toast(errMsg(e), "err");
+    } finally {
+      setGvBusy(false);
+    }
+  };
 
   const rows = data || [];
   const stats = useMemo(() => {
@@ -173,6 +189,37 @@ export default function TeacherHome() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!gradesHidden}
+              onClick={toggleGrades}
+              disabled={!gv || gvBusy}
+              title={gradesHidden ? t.teacher.grades.hiddenHint : t.teacher.grades.visibleHint}
+              className={clsx(
+                "inline-flex h-14 items-center gap-3 rounded-2xl border bg-white px-5 text-lg font-bold shadow-sm transition focus:outline-none focus-visible:ring-4 disabled:opacity-60",
+                gradesHidden
+                  ? "border-amber-200 text-amber-700 hover:bg-amber-50 focus-visible:ring-amber-200"
+                  : "border-brand-200 text-brand-700 hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-brand-200",
+              )}
+            >
+              {gradesHidden ? <I.eyeOff className="h-5 w-5" /> : <I.eye className="h-5 w-5" />}
+              {gradesHidden ? t.teacher.grades.hidden : t.teacher.grades.visible}
+              <span
+                aria-hidden
+                className={clsx(
+                  "relative ml-1 inline-flex h-6 w-11 shrink-0 rounded-full transition-colors",
+                  gradesHidden ? "bg-slate-300" : "bg-brand-500",
+                )}
+              >
+                <span
+                  className={clsx(
+                    "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all",
+                    gradesHidden ? "left-0.5" : "left-[22px]",
+                  )}
+                />
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => setRetakeOpen(true)}

@@ -30,6 +30,9 @@ def session_out(
     c = s.checks
     is_staff = viewer.role in (Role.teacher, Role.admin)
     g = s.grade
+    # O'qituvchi baholarni yashirgan bo'lsa, o'quvchiga baho ham, qaror ham bormaydi.
+    if not is_staff and s.teacher and s.teacher.grades_hidden:
+        g = None
     # O'quvchi ham o'z bahosini ko'radi. "Shubhali" — o'qituvchining ichki belgisi, o'quvchiga ko'rsatilmaydi;
     # natija bekor qilingan bo'lsa, o'quvchiga ball o'rniga faqat "bekor qilindi" qarori boradi.
     rejected = bool(g and g.decision == Decision.rejected)

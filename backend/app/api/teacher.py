@@ -39,6 +39,7 @@ from app.schemas import (
     EventLabelIn,
     EventOut,
     GradeIn,
+    GradeVisibilityIn,
     MarkerIn,
     MarkerOut,
     NotesIn,
@@ -333,6 +334,24 @@ async def list_students(user: User = Depends(require_teacher), db: AsyncSession 
         )
     ).scalars().all()
     return rows
+
+
+@router.get("/teacher/grade-visibility")
+async def get_grade_visibility(user: User = Depends(require_teacher)):
+    return {"hidden": bool(user.grades_hidden)}
+
+
+@router.put("/teacher/grade-visibility")
+async def set_grade_visibility(
+    body: GradeVisibilityIn, request: Request,
+    user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db),
+):
+    """O'qituvchi o'zi qo'ygan baholarni o'quvchilardan yashiradi yoki qayta ko'rsatadi."""
+    user.grades_hidden = body.hidden
+    await audit(db, "grades_hidden" if body.hidden else "grades_shown", actor_id=user.id,
+                entity_type="user", entity_id=user.id, ip=client_ip(request))
+    await db.commit()
+    return {"hidden": user.grades_hidden}
 
 
 async def _get_user(db: AsyncSession, uid: uuid.UUID, role: Role) -> User:

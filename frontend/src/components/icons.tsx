@@ -106,6 +106,11 @@ export const I = {
       <circle cx="12" cy="12" r="3" />
     </svg>
   ),
+  eyeOff: ({ className }: P) => (
+    <svg {...base(className)}>
+      <path d="M10.2 5.7A9.6 9.6 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 01-2.6 3.4M6.4 6.9C3.9 8.6 2.5 12 2.5 12S6 18.5 12 18.5c1.9 0 3.5-.6 4.9-1.5M9.9 9.9a3 3 0 004.2 4.2M3.5 3.5l17 17" />
+    </svg>
+  ),
   dots: ({ className }: P) => (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <circle cx="5.5" cy="12" r="1.9" />
@@ -189,6 +194,22 @@ export const I = {
   list: ({ className }: P) => (
     <svg {...base(className)}>
       <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" strokeWidth={2.2} />
+    </svg>
+  ),
+  send: ({ className }: P) => (
+    <svg {...base(className)}>
+      <path d="M20.5 3.5L3.8 10.3c-.6.25-.55 1.1.07 1.28l6.13 1.8 1.8 6.13c.18.62 1.03.67 1.28.07L20.5 3.5zM10 13.4l4.2-4.2" />
+    </svg>
+  ),
+  file: ({ className }: P) => (
+    <svg {...base(className)}>
+      <path d="M14 3.5H7.5a2 2 0 00-2 2v13a2 2 0 002 2h9a2 2 0 002-2V8L14 3.5z" />
+      <path d="M14 3.5V8h4.5M9 12.5h6M9 16h4" />
+    </svg>
+  ),
+  close: ({ className }: P) => (
+    <svg {...base(className)} strokeWidth={2.2}>
+      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
     </svg>
   ),
   excel: ({ className }: P) => (
