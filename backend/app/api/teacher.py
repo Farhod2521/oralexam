@@ -7,8 +7,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
-from sqlalchemy import delete as sa_delete
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import event_out, session_out
@@ -59,6 +58,8 @@ from app.schemas import (
 from app.services import session_export, storage
 from app.services import tickets as tickets_svc
 from app.services.audit import audit
+from app.services.retake import is_live as _is_live
+from app.services.retake import purge_session as _purge_session
 from app.services.group_schedule import attendance_zip, credentials_zip, group_students, latest_sessions, now_stamp, schedule_group
 from app.services.sessions import (
     start_question,
@@ -445,37 +446,6 @@ async def delete_session(
     return {"ok": True}
 
 
-async def _purge_session(db: AsyncSession, s: ExamSession) -> dict:
-    """Suhbatni fayllari (video, suratlar), hodisalari, markerlari va bahosi bilan o'chiradi.
-    Commit chaqiruvchida. Qaytaradi: audit uchun qisqa ma'lumot."""
-    if s.status == SessionStatus.in_progress:
-        raise conflict("Suhbat hozir davom etmoqda. Avval uni yakunlang.", "not_deletable")
-    recs = (await db.execute(select(Recording).where(Recording.session_id == s.id))).scalars().all()
-    if any(r.status in (RecordingStatus.starting, RecordingStatus.active) for r in recs):
-        raise conflict("Yozuv hali yakunlanmagan. Birozdan keyin qayta urinib ko'ring.", "not_deletable")
-    has_shots = (
-        await db.execute(
-            select(func.count()).select_from(ProctorEvent)
-            .where(ProctorEvent.session_id == s.id, ProctorEvent.screenshot_key.is_not(None))
-        )
-    ).scalar_one()
-    has_files = bool(recs or has_shots or (s.checks and s.checks.face_photo_key))
-    if has_files:
-        # Avval fayllar: ular o'chmasa, bazadagi yozuvni ham qoldiramiz (aks holda fayllar "yetim" bo'lib qoladi)
-        try:
-            storage.remove_prefix(f"sessions/{s.id}/")
-        except Exception as e:  # noqa: BLE001
-            raise AppError(503, "storage_unavailable", "Fayllarni o'chirib bo'lmadi. Birozdan keyin qayta urinib ko'ring.") from e
-    info = {
-        "subject": s.subject, "student": s.student.full_name, "status": s.status.value,
-        "scheduled_at": s.scheduled_at.isoformat(), "recordings": len(recs),
-    }
-    for model in (ProctorEvent, Recording, Marker):
-        await db.execute(sa_delete(model).where(model.session_id == s.id))
-    await db.delete(s)
-    return info
-
-
 # ---------- Savollar ----------
 @router.get("/sessions/{session_id}/questions", response_model=list[QuestionOut])
 async def get_questions(session_id: uuid.UUID, user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
@@ -539,10 +509,6 @@ async def create_retake(
 
 
 RETAKE_OPEN = (SessionStatus.scheduled, SessionStatus.waiting, SessionStatus.in_progress)
-
-
-def _is_live(s: ExamSession) -> bool:
-    return s.status == SessionStatus.in_progress and s.student_connected and s.teacher_connected
 
 
 @router.get("/teacher/retake/candidates", response_model=list[RetakeCandidateOut])

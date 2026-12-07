@@ -58,7 +58,7 @@ function defaultWindow() {
   return { start: isoToLocalInput(d), end: isoToLocalInput(end) };
 }
 
-function Check({ checked, indeterminate, onChange, label }: { checked: boolean; indeterminate?: boolean; onChange: () => void; label: string }) {
+export function Check({ checked, indeterminate, onChange, label }: { checked: boolean; indeterminate?: boolean; onChange: () => void; label: string }) {
   return (
     <button
       type="button"
@@ -76,7 +76,7 @@ function Check({ checked, indeterminate, onChange, label }: { checked: boolean; 
   );
 }
 
-function NameList({ title, names, tone }: { title: string; names: string[]; tone: "amber" | "red" | "slate" }) {
+export function NameList({ title, names, tone }: { title: string; names: string[]; tone: "amber" | "red" | "slate" }) {
   if (!names.length) return null;
   return (
     <div
@@ -95,7 +95,7 @@ function NameList({ title, names, tone }: { title: string; names: string[]; tone
   );
 }
 
-function DateTimeField({ label, value, onChange, min, max }: { label: string; value: string; onChange: (v: string) => void; min?: string; max?: string }) {
+export function DateTimeField({ label, value, onChange, min, max }: { label: string; value: string; onChange: (v: string) => void; min?: string; max?: string }) {
   return (
     <label className="block">
       <span className="mb-2 flex items-center gap-2 text-[15px] font-bold text-ink">

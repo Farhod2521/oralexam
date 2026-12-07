@@ -26,6 +26,7 @@ const NAV: Record<Role, { href: string; label: string; icon: NavIcon }[]> = {
     { href: "/admin/sessions", get label() { return t.nav.allSessions; }, icon: "calendar" },
     { href: "/admin/results", get label() { return t.nav.results; }, icon: "chart" },
     { href: "/admin/tickets", get label() { return t.nav.tickets; }, icon: "book" },
+    { href: "/admin/retake", get label() { return t.nav.retake; }, icon: "send" },
     { href: "/admin/settings", get label() { return t.nav.settings; }, icon: "gear" },
     { href: "/admin/audit", get label() { return t.nav.audit; }, icon: "list" },
   ],

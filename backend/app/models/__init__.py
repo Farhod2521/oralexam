@@ -54,6 +54,9 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     # Faqat o'qituvchilar: True bo'lsa, shu o'qituvchi qo'ygan baholar o'quvchilarga ko'rsatilmaydi.
+    # Faqat o'qituvchilar: bildirishnomalar (qayta topshirish ro'yxati) yuboriladigan Telegram chat ID.
+    # telegram_id dan alohida — u o'quvchi botda ro'yxatdan o'tishi uchun ishlatiladi.
+    notify_chat_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     grades_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)

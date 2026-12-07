@@ -183,7 +183,7 @@ RETAKE_TEXT = {
 }
 
 
-async def send_retake_notice(u: User, subject: str, start, end, message: str) -> bool:
+async def send_retake_notice(u: User, subject: str, start, end, message: str, reason: str | None = None) -> bool:
     """Qayta topshirish haqida talabaning shaxsiy Telegramiga xabar. Yuborilsa True."""
     from app.services.telegram import TASHKENT
 
@@ -193,6 +193,8 @@ async def send_retake_notice(u: User, subject: str, start, end, message: str) ->
     a, b = start.astimezone(TASHKENT), end.astimezone(TASHKENT)
     when = f"{a:%d.%m.%Y %H:%M} — " + (f"{b:%H:%M}" if a.date() == b.date() else f"{b:%d.%m.%Y %H:%M}")
     lines = [L["title"], "", _who(u), f"{L['subject']}: {html.escape(subject)}", f"{L['time']}: <b>{when}</b>"]
+    if reason:
+        lines += ["", html.escape(reason)]
     if message.strip():
         lines += ["", "💬 " + html.escape(message.strip())]
     lines += ["", L["hint"]]
@@ -234,7 +236,8 @@ async def _on_message(msg: dict) -> None:
     chat_id = str(chat.get("id"))
     text = (msg.get("text") or "").strip()
     if not text.startswith("/start"):
-        await send(chat_id, "ℹ️ Ro'yxatdan o'tish yoki kirish uchun saytdagi «Telegram orqali» tugmasini bosing.",
+        await send(chat_id, "ℹ️ Ro'yxatdan o'tish yoki kirish uchun saytdagi «Telegram orqali» tugmasini bosing."
+                            f"\n\n🆔 Telegram ID: <code>{chat_id}</code>",
                    _kb(_url_btn("🌐 Saytni ochish", "/register")))
         return
     token = text.split(maxsplit=1)[1].strip() if " " in text else ""
@@ -249,7 +252,8 @@ async def _on_message(msg: dict) -> None:
             else:
                 await send(chat_id, "👋 <b>Assalomu alaykum!</b> Bu OnlineExam boti.\n\n"
                                     "📝 Ro'yxatdan o'tish uchun saytda guruhingiz va ismingizni tanlab, "
-                                    "«Telegram orqali ro'yxatdan o'tish» tugmasini bosing.",
+                                    "«Telegram orqali ro'yxatdan o'tish» tugmasini bosing.\n\n"
+                                    f"🆔 Telegram ID: <code>{chat_id}</code> (o'qituvchilar — adminga yuboring)",
                            _kb(_url_btn("🌐 Ro'yxatdan o'tish", "/register")))
             return
         reg = await get_registration(token)
