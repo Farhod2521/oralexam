@@ -64,7 +64,8 @@ async def dashboard(
     today = (
         await db.execute(
             select(ExamSession)
-            .where(ExamSession.scheduled_at >= day_start, ExamSession.scheduled_at < day_end)
+            .where(ExamSession.scheduled_at >= day_start, ExamSession.scheduled_at < day_end,
+                   ExamSession.archived_at.is_(None))
             .order_by(ExamSession.scheduled_at)
         )
     ).scalars().all()
@@ -77,6 +78,7 @@ async def dashboard(
             .outerjoin(Grade, Grade.session_id == ExamSession.id)
             .where(
                 ExamSession.scheduled_at >= now - timedelta(days=14),
+                ExamSession.archived_at.is_(None),
                 or_(ExamSession.suspicion_score >= 50, Grade.decision == Decision.suspicious),
             )
             .order_by(ExamSession.suspicion_score.desc())
@@ -511,6 +513,7 @@ async def download_credentials(
 
 # ---------------- Seanslar ----------------
 def _session_filters(stmt, date_from, date_to, teacher_id, group_id, status):
+    stmt = stmt.where(ExamSession.archived_at.is_(None))
     if date_from:
         stmt = stmt.where(ExamSession.scheduled_at >= date_from)
     if date_to:

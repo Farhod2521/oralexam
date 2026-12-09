@@ -266,13 +266,17 @@ export function SessionTable({
                   </span>
                 </td>
                 <td className="px-4 py-4">
-                  <div className="flex items-center gap-3">
+                  <Link
+                    href={`/teacher/students/${s.student.id}`}
+                    title={t.studentPage.open}
+                    className="group/st flex items-center gap-3 rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-brand-100"
+                  >
                     <Avatar name={s.student.full_name} className="h-10 w-10 text-base" />
                     <div className="min-w-0">
-                      <div className="truncate font-bold text-ink">{s.student.full_name}</div>
+                      <div className="truncate font-bold text-ink transition group-hover/st:text-brand-700 group-hover/st:underline">{s.student.full_name}</div>
                       <div className="truncate font-mono text-xs text-ink-muted">{s.student.username}</div>
                     </div>
-                  </div>
+                  </Link>
                 </td>
                 <td className="whitespace-nowrap px-4 py-4">
                   {s.student.group ? (

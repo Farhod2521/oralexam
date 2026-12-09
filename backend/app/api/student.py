@@ -70,6 +70,7 @@ async def my_sessions(user: User = Depends(require_student), db: AsyncSession = 
             .where(
                 ExamSession.student_id == user.id,
                 ExamSession.status != SessionStatus.cancelled,
+                ExamSession.archived_at.is_(None),
                 or_(ExamSession.scheduled_at >= since, ExamSession.status.in_(ACTIVE_STATUSES)),
             )
             .order_by(ExamSession.scheduled_at)

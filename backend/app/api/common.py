@@ -74,6 +74,7 @@ def session_out(
         teacherless_remaining_ms=_teacherless_remaining_ms(s),
         retake_requested_at=s.retake_requested_at,
         retake_requested=bool(s.retake_requested_at),
+        archived_at=s.archived_at,
     )
 
 

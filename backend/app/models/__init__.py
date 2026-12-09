@@ -123,6 +123,9 @@ class ExamSession(Base):
     retake_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Qayta topshirish oynasi: berilsa o'quvchi scheduled_at..entry_closes_at oralig'ida kira oladi
     entry_closes_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
+    # Qayta topshirish belgilanganda eski suhbat o'chirilmaydi — videolari va bahosi bilan arxivga o'tadi.
+    # Arxivdagi suhbat ro'yxatlar, natijalar va o'quvchi sahifasida ko'rinmaydi; faqat talaba sahifasidagi "Arxiv"da.
+    archived_at: Mapped[datetime | None] = mapped_column(TS, nullable=True, index=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)

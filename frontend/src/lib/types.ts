@@ -79,6 +79,7 @@ export interface ExamSession {
   ticket_required: boolean;
   retake_requested_at: string | null;
   retake_requested: boolean;
+  archived_at?: string | null;
   teacherless: boolean;
   teacherless_remaining_ms: number | null;
 }

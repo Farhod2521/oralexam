@@ -165,6 +165,7 @@ class SessionOut(BaseModel):
     teacherless_remaining_ms: int | None = None
     retake_requested_at: datetime | None = None
     retake_requested: bool = False
+    archived_at: datetime | None = None
 
 
 class RetakeCreateIn(BaseModel):

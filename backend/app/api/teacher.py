@@ -124,7 +124,7 @@ def _parse_statuses(raw: str | None) -> list[SessionStatus]:
 
 
 def _sessions_query(user: User, f: SessionFilters):
-    q = select(ExamSession)
+    q = select(ExamSession).where(ExamSession.archived_at.is_(None))
     if user.role == Role.teacher:
         q = q.where(ExamSession.teacher_id == user.id)
     local_today = (utcnow() - timedelta(minutes=f.tz_offset_min)).date()
@@ -231,6 +231,7 @@ async def teacher_groups(user: User = Depends(require_teacher), db: AsyncSession
         submitted = len((await db.execute(select(ExamSession.student_id).where(
             ExamSession.student_id.in_([x.id for x in students]),
             ExamSession.status.in_([SessionStatus.finished, SessionStatus.graded]),
+            ExamSession.archived_at.is_(None),
         ).distinct())).scalars().all()) if students else 0
         out.append(TeacherGroupOut(id=g.id, name=g.name, language=g.language, teacherless_enabled=g.teacherless_enabled,
                                    teacherless_start_at=g.teacherless_start_at, teacherless_end_at=g.teacherless_end_at,
@@ -270,6 +271,7 @@ async def set_teacherless(
     submitted = len((await db.execute(select(ExamSession.student_id).where(
         ExamSession.student_id.in_([x.id for x in students]),
         ExamSession.status.in_([SessionStatus.finished, SessionStatus.graded]),
+        ExamSession.archived_at.is_(None),
     ).distinct())).scalars().all()) if students else 0
     return TeacherGroupOut(id=g.id, name=g.name, language=g.language, teacherless_enabled=g.teacherless_enabled,
                            teacherless_start_at=g.teacherless_start_at, teacherless_end_at=g.teacherless_end_at,
@@ -353,6 +355,48 @@ async def set_grade_visibility(
                 entity_type="user", entity_id=user.id, ip=client_ip(request))
     await db.commit()
     return {"hidden": user.grades_hidden}
+
+
+@router.get("/teacher/students/{student_id}/history")
+async def student_history(student_id: uuid.UUID, user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
+    """Talaba sahifasi: barcha suhbatlari videolari bilan. archived_at berilganlari — "Arxiv"
+    (qayta topshirish belgilanganda eski suhbat o'chirilmay, shu yerga o'tadi).
+    O'qituvchi faqat o'zi o'tkazgan suhbatlarni ko'radi."""
+    st = await db.get(User, student_id)
+    if not st or st.role != Role.student:
+        raise not_found("Talaba")
+    q = select(ExamSession).where(ExamSession.student_id == st.id, ExamSession.status != SessionStatus.cancelled)
+    if user.role == Role.teacher:
+        q = q.where(ExamSession.teacher_id == user.id)
+    sessions = (await db.execute(q.order_by(ExamSession.scheduled_at.desc()))).scalars().all()
+    recs: dict[uuid.UUID, list[Recording]] = {}
+    if sessions:
+        rows = (await db.execute(
+            select(Recording).where(Recording.session_id.in_([s.id for s in sessions]))
+            .order_by(Recording.kind, Recording.part)
+        )).scalars().all()
+        for r in rows:
+            recs.setdefault(r.session_id, []).append(r)
+    grading = await get_setting(db, "grading")
+    cur_max = scale_max(grading)
+    out = []
+    for s in sessions:
+        g = s.grade
+        out.append({
+            "session": session_out(s, user),
+            "recordings": [_recording_out(r, s) for r in recs.get(s.id, [])],
+            "grade": {"score": convert_score(g.score, g.scale_max, cur_max), "scale_max": cur_max,
+                      "decision": g.decision.value, "comment": g.comment} if g else None,
+        })
+    return {
+        "student": {
+            "id": str(st.id), "full_name": st.full_name, "username": st.username, "phone": st.phone,
+            "group": st.group.name if st.group else None, "is_active": st.is_active,
+            "telegram_linked": bool(st.telegram_id), "telegram_username": st.telegram_username,
+        },
+        "sessions": [x for x in out if not x["session"].archived_at],
+        "archive": [x for x in out if x["session"].archived_at],
+    }
 
 
 async def _get_user(db: AsyncSession, uid: uuid.UUID, role: Role) -> User:
@@ -483,15 +527,16 @@ async def create_retake(
 ):
     """O'qituvchi tugagan suhbat uchun yangi qayta topshirish seansini belgilaydi.
 
-    Eski suhbat videolari, hodisalari va bahosi bilan serverdan butunlay o'chiriladi —
-    ro'yxatda o'quvchining faqat yangi suhbati qoladi."""
+    Eski suhbat o'chirilmaydi: videolari, hodisalari va bahosi bilan arxivga o'tadi
+    (talaba sahifasidagi "Arxiv" bo'limida turadi). Ro'yxatda o'quvchining faqat yangi suhbati qoladi."""
     old = await load_session(db, session_id, user)
     _staff_session_check(old, user)
     if old.status not in (SessionStatus.finished, SessionStatus.graded):
         raise conflict("Qayta topshirish faqat tugagan suhbat uchun mumkin", "retake_unavailable")
+    if old.archived_at:
+        raise conflict("Bu suhbat allaqachon arxivda — qayta topshirish belgilangan", "retake_unavailable")
     teacher_id, student_id, subject = old.teacher_id, old.student_id, old.subject
-    info = await _purge_session(db, old)
-    await db.flush()  # eski suhbat avval o'chsin
+    old.archived_at = utcnow()
     new_id = uuid.uuid4()
     new_session = ExamSession(
         id=new_id, teacher_id=teacher_id, student_id=student_id,
@@ -502,7 +547,7 @@ async def create_retake(
     db.add(new_session)
     await audit(db, "retake_scheduled", actor_id=user.id, entity_type="session", entity_id=session_id,
                 data={"new_session_id": str(new_id), "scheduled_at": body.scheduled_at.isoformat(),
-                      "old_deleted": info}, ip=client_ip(request))
+                      "old_archived": True}, ip=client_ip(request))
     await db.commit()
     await db.refresh(new_session)
     return session_out(new_session, user)
@@ -518,7 +563,7 @@ async def retake_candidates(
 ):
     """Ommaviy qayta topshirish uchun: tugallanmagan (rejalashtirilgan, kutayotgan, jarayonda qolgan) suhbatlar.
     Har bir o'quvchidan bittasi — eng oxirgi rejalashtirilgani."""
-    q = select(ExamSession).where(ExamSession.status.in_(RETAKE_OPEN))
+    q = select(ExamSession).where(ExamSession.status.in_(RETAKE_OPEN), ExamSession.archived_at.is_(None))
     if user.role == Role.teacher:
         q = q.where(ExamSession.teacher_id == user.id)
     if group_id:

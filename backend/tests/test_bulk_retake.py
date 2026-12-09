@@ -62,7 +62,7 @@ async def test_bulk_retake_reschedules_and_notifies(client, world, login_as, mon
 
 
 @pytest.mark.asyncio
-async def test_single_retake_deletes_old_session_and_video(client, world, login_as, monkeypatch):
+async def test_single_retake_archives_old_session_with_video(client, world, login_as, monkeypatch):
     from app.models import Recording, RecordingKind, RecordingStatus
     from app.services import storage
 
@@ -72,7 +72,7 @@ async def test_single_retake_deletes_old_session_and_video(client, world, login_
     async with SessionLocal() as db:
         s = await db.get(ExamSession, old_id)
         s.status, s.started_at, s.ended_at = SessionStatus.finished, utcnow(), utcnow()
-        db.add(Recording(session_id=old_id, kind=RecordingKind.composite, status=RecordingStatus.failed,
+        db.add(Recording(session_id=old_id, kind=RecordingKind.composite, status=RecordingStatus.complete,
                          s3_key=f"sessions/{old_id}/composite.mp4"))
         await db.commit()
 
@@ -82,10 +82,29 @@ async def test_single_retake_deletes_old_session_and_video(client, world, login_
     assert r.status_code == 200, r.text
     new_id = r.json()["id"]
     assert new_id != str(old_id) and r.json()["status"] == "scheduled"
-    assert removed == [f"sessions/{old_id}/"]
+    assert removed == []  # video o'chirilmaydi
     async with SessionLocal() as db:
-        assert await db.get(ExamSession, old_id) is None
-        assert (await db.execute(select(Recording).where(Recording.session_id == old_id))).first() is None
+        old = await db.get(ExamSession, old_id)
+        assert old is not None and old.archived_at is not None
+        assert (await db.execute(select(Recording).where(Recording.session_id == old_id))).first() is not None
+
+    # Ro'yxatlarda faqat yangi suhbat; eskisi talaba sahifasidagi "Arxiv"da, videosi bilan
+    h = await login_as("t1")
+    ids = [x["id"] for x in (await client.get("/api/v1/teacher/sessions?scope=all", headers=h)).json()]
+    assert new_id in ids and str(old_id) not in ids
+    mine = [x["id"] for x in (await client.get("/api/v1/me/sessions", headers=await login_as("s1"))).json()]
+    assert mine == [new_id]
+    hist = (await client.get(f"/api/v1/teacher/students/{world['s1'].id}/history", headers=h)).json()
+    assert [x["session"]["id"] for x in hist["sessions"]] == [new_id]
+    assert [x["session"]["id"] for x in hist["archive"]] == [str(old_id)]
+    assert hist["archive"][0]["recordings"][0]["kind"] == "composite"
+    # boshqa o'qituvchi bu talabaning t1 bilan suhbatlarini ko'rmaydi
+    other = (await client.get(f"/api/v1/teacher/students/{world['s1'].id}/history", headers=await login_as("t2"))).json()
+    assert other["sessions"] == [] and other["archive"] == []
+    # arxivdagi suhbatga ikkinchi marta qayta topshirish belgilab bo'lmaydi
+    r = await client.post(f"/api/v1/sessions/{old_id}/retake", headers=h,
+                          json={"scheduled_at": at.isoformat(), "duration_min": 20})
+    assert r.status_code == 409
 
 
 @pytest.mark.asyncio

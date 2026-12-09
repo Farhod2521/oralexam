@@ -1,11 +1,13 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { AppShell, PageTitle } from "@/components/AppShell";
 import { eventTitle } from "@/components/exam/EventFeed";
+import { I } from "@/components/icons";
 import { GazeMap, Timeline } from "@/components/review/Timeline";
 import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, Modal, PageLoader, ScoreBadge, Select, Spinner, StatusBadge, Textarea, useToast } from "@/components/ui";
 import { t } from "@/i18n";
@@ -99,6 +101,13 @@ export default function ReviewPage() {
         sub={`${s.subject} · ${fmtDateTime(s.scheduled_at)} · ${t.admin.teacher}: ${s.teacher.full_name}`}
         actions={
           <div className="flex items-center gap-2">
+            {s.archived_at && (
+              <Link href={`/teacher/students/${s.student.id}`}>
+                <Badge color="slate">
+                  <I.layers className="h-3.5 w-3.5" /> {t.studentPage.archive}
+                </Badge>
+              </Link>
+            )}
             <StatusBadge status={s.status} />
             <span className="text-sm text-ink-muted">{t.review.suspicion}:</span>
             <ScoreBadge value={s.suspicion_score} />

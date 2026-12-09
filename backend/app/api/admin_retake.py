@@ -6,14 +6,14 @@ import asyncio
 import html
 import uuid
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError, bad_request, not_found
+from app.core.errors import bad_request, not_found
 from app.db import get_db
 from app.deps import client_ip, require_admin
 from app.models import Role, Setting, User
@@ -25,7 +25,6 @@ from app.utils import as_utc, utcnow
 router = APIRouter(prefix="/admin/retake", tags=["admin"])
 
 DRAFT_KEY = "retake_draft"
-STALE_REC = timedelta(minutes=10)  # tugaganiga shuncha bo'lgan "faol" yozuv — osilib qolgan
 
 # Tayyorlab qo'yilgan ro'yxat (o'qituvchilar tekshiruvidan keyin). Yuborilgach qoralama tozalanadi.
 # Yangi ro'yxat tayyorlanganda DEFAULT_DRAFT_ID ni o'zgartiring — serverdagi eski/bo'sh qoralama
@@ -204,7 +203,7 @@ def _when(start: datetime, end: datetime) -> str:
 
 SECTIONS = (
     ("problem", "🎥 <b>Yozuvida (video/ovoz) muammo — qayta topshiradi</b>"),
-    ("retake", "🔁 <b>Natijasi o'chirildi — qayta topshiradi</b>"),
+    ("retake", "🔁 <b>Eski natijasi arxivga o'tdi — qayta topshiradi</b>"),
     ("pending", "📝 <b>Hali topshirmagan — imtihon ochildi</b>"),
 )
 
@@ -250,12 +249,8 @@ async def apply(
                 skipped.append({"group": gp.group.name, "name": u.full_name, "action": r.action})
                 continue
             if r.action == "retake":
-                try:
-                    await rt.purge_session(db, r.session, stale_after=STALE_REC)
-                    await db.flush()
-                except AppError as ex:
-                    failed.append({"group": gp.group.name, "name": u.full_name, "error": ex.message})
-                    continue
+                # Eski suhbat o'chirilmaydi — videolari va bahosi bilan arxivga o'tadi
+                await rt.archive_session(db, r.session, now)
             if r.moved_from is not None:
                 u.group = gp.group
             if r.reactivate:

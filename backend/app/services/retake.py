@@ -102,6 +102,16 @@ async def purge_session(db: AsyncSession, s: ExamSession, stale_after: timedelta
     return info
 
 
+async def archive_session(db: AsyncSession, s: ExamSession, now: datetime) -> None:
+    """Tugagan suhbatni arxivga o'tkazadi (videolar, baho saqlanadi). Osilib qolgan yozuv bo'lsa,
+    egress'ni to'xtatishga urinadi."""
+    try:
+        await stop_recordings(db, s)
+    except Exception:  # noqa: BLE001
+        pass
+    s.archived_at = now
+
+
 async def finish_stuck(db: AsyncSession, s: ExamSession, now: datetime) -> None:
     """Jarayonda qolib ketgan (jonli bo'lmagan) suhbatni yopadi."""
     try:

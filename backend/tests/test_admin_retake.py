@@ -156,7 +156,7 @@ hammasi
     assert "Qahhorova" in admin_text and "Sobirov" in admin_text and "Toshmatov" not in admin_text
 
     async with SessionLocal() as db:
-        assert await db.get(ExamSession, old["a"]) is None             # eski suhbat o'chirildi
+        assert (await db.get(ExamSession, old["a"])).archived_at is not None   # eski suhbat arxivda
         b_s = await db.get(ExamSession, old["b"])
         assert b_s.entry_closes_at is not None and b_s.status == SessionStatus.scheduled
         assert (await db.get(ExamSession, old["m2"])).entry_closes_at is None   # chiqarib tashlangan

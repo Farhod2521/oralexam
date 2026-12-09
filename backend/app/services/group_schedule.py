@@ -30,10 +30,11 @@ async def group_students(db: AsyncSession, group_id: uuid.UUID, active_only: boo
 
 
 async def latest_sessions(db: AsyncSession, student_ids: list[uuid.UUID], teacher_id: uuid.UUID | None = None) -> dict:
-    """Har bir talabaning eng oxirgi (bekor qilinmagan) suhbati."""
+    """Har bir talabaning eng oxirgi (bekor qilinmagan, arxivlanmagan) suhbati."""
     if not student_ids:
         return {}
-    stmt = select(ExamSession).where(ExamSession.student_id.in_(student_ids), ExamSession.status != SessionStatus.cancelled)
+    stmt = select(ExamSession).where(ExamSession.student_id.in_(student_ids), ExamSession.status != SessionStatus.cancelled,
+                                     ExamSession.archived_at.is_(None))
     if teacher_id:
         stmt = stmt.where(ExamSession.teacher_id == teacher_id)
     out: dict = {}
