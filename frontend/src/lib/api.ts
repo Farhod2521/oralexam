@@ -10,20 +10,26 @@ export class ApiError extends Error {
   }
 }
 
+// Ba'zi ilova ichidagi brauzerlar (Telegram mijozlari, iOS WebView) localStorage'ga yozishni
+// jimgina rad etadi. Shunda token sahifa xotirasida turadi — aks holda kirgandan keyingi
+// har bir so'rov tokensiz ketib, "Tizimga kiring" xatosi chiqadi.
+let memToken: string | null = null;
+
 export function getToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return memToken ?? localStorage.getItem(TOKEN_KEY);
   } catch {
-    return null;
+    return memToken;
   }
 }
 
 export function setToken(tok: string | null) {
+  memToken = tok;
   try {
     if (tok) localStorage.setItem(TOKEN_KEY, tok);
     else localStorage.removeItem(TOKEN_KEY);
   } catch {
-    /* private rejim */
+    /* private rejim / WebView — memToken ishlaydi */
   }
 }
 
