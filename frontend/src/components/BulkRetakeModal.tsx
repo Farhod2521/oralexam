@@ -134,7 +134,8 @@ export function BulkRetakeModal({
   const { data, error, isLoading } = useSWR<Candidate[]>(
     open ? `/teacher/retake/candidates${groupId ? `?group_id=${encodeURIComponent(groupId)}` : ""}` : null,
     fetcher,
-    { revalidateOnFocus: false },
+    // Modal ochiq turganda ro'yxat o'z-o'zidan yangilanmaydi — ko'rinib turgan ro'yxat = yuboriladigan ro'yxat
+    { revalidateOnFocus: false, revalidateOnReconnect: false },
   );
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -158,9 +159,12 @@ export function BulkRetakeModal({
     setResult(null);
   }, [open]);
 
-  // Hozir jonli ketayotgan suhbatlar avvaldan chiqarib qo'yiladi (server ularni baribir o'tkazib yuboradi)
+  // Hozir jonli ketayotgan suhbatlar avvaldan chiqarib qo'yiladi (server ularni baribir o'tkazib yuboradi).
+  // Faqat QO'SHAMIZ: ro'yxat serverdan qayta kelganda o'qituvchi o'chirgan talabalar qaytib kelmasligi kerak.
   useEffect(() => {
-    if (data) setRemoved(new Set(data.filter((c) => c.live).map((c) => c.session_id)));
+    if (!data) return;
+    const live = data.filter((c) => c.live).map((c) => c.session_id);
+    if (live.length) setRemoved((prev) => new Set([...prev, ...live]));
   }, [data]);
 
   useEffect(() => {
